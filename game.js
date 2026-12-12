@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Holzwerk – Schreinerspiel (v0.8 – Musik und Geräusche)
+   Holzwerk – Schreinerspiel (v0.9 – Hauptmenü, mehrere Spielstände)
    Reines HTML5 + Canvas 2D, offline, Touch-first, isometrische Werkstatt
    ========================================================================== */
 
@@ -22,7 +22,22 @@ const SUPPLY_LOW_THRESHOLD = 10;
 const WORKER_NAME_MAX_LEN = 14;
 const DIRECT_SALE_FACTOR = 0.60;
 
-const STORAGE_KEY = 'holzwerk_spielstand_v1';
+const LEGACY_STORAGE_KEY = 'holzwerk_spielstand_v1';
+const SAVES_INDEX_KEY = 'holzwerk_saves';
+const SAVE_KEY_PREFIX = 'holzwerk_save_';
+const SOUND_STORAGE_KEY = 'holzwerk_sound_enabled_v1';
+const SHOP_NAME_MAX_LEN = 24;
+const DEFAULT_SHOP_NAME = 'Schreinerei Holzwurm';
+const SHOP_NAME_SUGGESTIONS = [
+  'Schreinerei Holzwurm',
+  'Holzwerk Bergblick',
+  'Alpen-Schreinerei',
+  'Meister Hobel',
+  'Tannen-Werkstatt',
+  'Zirben-Zauber',
+  'Eichen-Atelier',
+  'Sägemühle Sonnenschein'
+];
 
 // Welt-Koordinaten im 16:9-Seitenverhältnis von assets/bg_werkstatt.jpg
 const WORLD_W = 1344;
@@ -976,6 +991,21 @@ function writeStoredMusicEnabled(enabled) {
   } catch (_) {}
 }
 
+function readStoredSoundEnabled() {
+  try {
+    const raw = localStorage.getItem(SOUND_STORAGE_KEY);
+    if (raw === '0' || raw === 'false') return false;
+    if (raw === '1' || raw === 'true') return true;
+  } catch (_) {}
+  return null;
+}
+
+function writeStoredSoundEnabled(enabled) {
+  try {
+    localStorage.setItem(SOUND_STORAGE_KEY, enabled ? '1' : '0');
+  } catch (_) {}
+}
+
 const Sound = {
   ctx: null,
   enabled: true,
@@ -1055,11 +1085,13 @@ const Sound = {
           if (!this.musicEnabled) {
             this.musicFadingOut = true;
           }
+          if (typeof syncAudioButtonsUI === 'function') syncAudioButtonsUI();
         }).catch(() => {
           this.musicPlayPending = false;
         });
       } else {
         this.musicStarted = true;
+        if (typeof syncAudioButtonsUI === 'function') syncAudioButtonsUI();
       }
     } catch (_) {
       this.musicPlayPending = false;
@@ -1285,10 +1317,27 @@ const Sound = {
 };
 
 // ==========================================================================
-// SPIELZUSTAND & SPEICHERUNG
+// SPIELZUSTAND & MEHRERE SPIELSTÄNDE (v0.9)
 // ==========================================================================
-function createInitialState() {
+let appMode = 'menu'; // 'menu' | 'playing'
+let activeSaveId = null;
+
+function sanitizeShopName(raw, fallback = DEFAULT_SHOP_NAME) {
+  const cleaned = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim().slice(0, SHOP_NAME_MAX_LEN);
+  return cleaned || fallback;
+}
+
+function getSaveStorageKey(id) {
+  return SAVE_KEY_PREFIX + id;
+}
+
+function generateSaveId() {
+  return 's_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+}
+
+function createInitialState(shopName = DEFAULT_SHOP_NAME) {
   return {
+    shopName: sanitizeShopName(shopName, DEFAULT_SHOP_NAME),
     money: 200,
     xp: 0,
     level: 1,
@@ -1296,8 +1345,8 @@ function createInitialState() {
     nextWorkerId: 1,
     nextDeliveryId: 1,
     nextOutgoingId: 1,
-    soundEnabled: true,
-    musicEnabled: true,
+    soundEnabled: Sound.enabled,
+    musicEnabled: Sound.musicEnabled,
     stats: {
       logsBought: 0,
       panelsBought: 0,
@@ -1397,235 +1446,405 @@ function createInitialState() {
   };
 }
 
-let state = loadState();
+function normalizeLoadedState(parsed, fallbackShopName = 'Meine Schreinerei') {
+  const fresh = createInitialState(fallbackShopName);
+  if (!parsed || typeof parsed !== 'object') return fresh;
 
-function loadState() {
-  const fresh = createInitialState();
-  const storedMusicPref = readStoredMusicEnabled();
-  if (storedMusicPref !== null) {
-    fresh.musicEnabled = storedMusicPref;
-    Sound.musicEnabled = storedMusicPref;
+  const rawInv = parsed.inv || {};
+  const rawFurn = (rawInv && rawInv.furniture) || {};
+  const rawLacquered = (rawInv && rawInv.lacqueredFurniture) || {};
+  const rawPanelFurn = (rawInv && rawInv.panelFurniture) || {};
+  const rawSupplies = (rawInv && rawInv.supplies && typeof rawInv.supplies === 'object') ? rawInv.supplies : null;
+
+  const migratedFurniture = {};
+  const migratedLacquered = {};
+  for (const f of FURNITURE) {
+    migratedFurniture[f.id] = normalizeWoodStock(rawFurn[f.id]);
+    migratedLacquered[f.id] = normalizeWoodStock(rawLacquered[f.id]);
   }
+  const migratedPanelFurn = {};
+  for (const pf of PANEL_FURNITURE) {
+    migratedPanelFurn[pf.id] = Math.max(0, Math.floor(Number(rawPanelFurn[pf.id]) || 0));
+  }
+  const migratedSupplies = {
+    leim: rawSupplies ? Math.max(0, Math.floor(Number(rawSupplies.leim) || 0)) : SUPPLIES.leim.startQty,
+    schrauben: rawSupplies ? Math.max(0, Math.floor(Number(rawSupplies.schrauben) || 0)) : SUPPLIES.schrauben.startQty,
+    duebel: rawSupplies ? Math.max(0, Math.floor(Number(rawSupplies.duebel) || 0)) : SUPPLIES.duebel.startQty
+  };
+
+  const rawBuildings = parsed.buildings || {};
+  const merged = {
+    ...fresh,
+    ...parsed,
+    shopName: sanitizeShopName(parsed.shopName, fallbackShopName),
+    stats: { ...fresh.stats, ...(parsed.stats || {}) },
+    inv: {
+      logs: normalizeWoodStock(rawInv.logs),
+      rough: normalizeWoodStock(rawInv.rough),
+      dried: normalizeWoodStock(rawInv.dried),
+      planed: normalizeWoodStock(rawInv.planed),
+      panels: Math.max(0, Math.floor(Number(rawInv.panels) || 0)),
+      panelCuts: Math.max(0, Math.floor(Number(rawInv.panelCuts) || 0)),
+      cncParts: Math.max(0, Math.floor(Number(rawInv.cncParts) || 0)),
+      supplies: migratedSupplies,
+      furniture: migratedFurniture,
+      lacqueredFurniture: migratedLacquered,
+      panelFurniture: migratedPanelFurn
+    },
+    machines: { ...fresh.machines, ...(parsed.machines || {}) },
+    buildings: {
+      panelYard: Boolean(rawBuildings.panelYard),
+      panelSaw: Boolean(rawBuildings.panelSaw),
+      paintBooth: Boolean(rawBuildings.paintBooth)
+    },
+    stationJobs: { ...fresh.stationJobs, ...(parsed.stationJobs || {}) },
+    incomingDeliveries: [],
+    outgoingDeliveries: []
+  };
+
+  merged.workshopLevel = Math.max(1, Math.min(WORKSHOPS.length, Number(merged.workshopLevel) || 1));
+
+  // Migration Mitarbeiter (v0.1–v0.3 workerCount -> v0.4 team als Jungschreiner, Mann)
+  const legacyMaleNames = ['Sepp', 'Reto', 'Beat', 'Lukas', 'Nico'];
+  if (Array.isArray(parsed.team) && parsed.team.length > 0) {
+    merged.team = parsed.team.map((m, idx) => ({
+      id: typeof m.id === 'number' ? m.id : idx,
+      name: (typeof m.name === 'string' && m.name.trim()) ? m.name.trim().slice(0, WORKER_NAME_MAX_LEN) : (legacyMaleNames[idx] || `Schreiner ${idx + 1}`),
+      type: WORKER_TYPES[m.type] ? m.type : 'jung',
+      gender: m.gender === 'w' ? 'w' : 'm',
+      isStarter: Boolean(m.isStarter || (idx === 0 && m.id === 0))
+    }));
+  } else {
+    const legacyCount = Math.max(1, Math.min(6, Number(parsed.workerCount) || 1));
+    merged.team = [];
+    for (let i = 0; i < legacyCount; i++) {
+      merged.team.push({
+        id: i,
+        name: legacyMaleNames[i] || `Schreiner ${i + 1}`,
+        type: 'jung',
+        gender: 'm',
+        isStarter: i === 0
+      });
+    }
+  }
+  const maxWorkerId = merged.team.reduce((mx, m) => Math.max(mx, m.id), 0);
+  merged.nextWorkerId = Math.max(Number(parsed.nextWorkerId) || 1, maxWorkerId + 1);
+  delete merged.workerCount;
+
+  // Migration laufender Station-Jobs (alte Jobs -> Fichte, neue v0.5 Stationen inklusive)
+  merged.taskQueue = [];
+  for (const stId of ALL_JOB_STATION_IDS) {
+    const job = merged.stationJobs[stId];
+    if (job) {
+      if (job.wood !== 'platte' && (!job.wood || !WOOD_TYPES[job.wood])) {
+        job.wood = isPanelItem(job.outputKey) ? 'platte' : 'fichte';
+      }
+      if (!job.baseDuration) {
+        job.baseDuration = job.duration || 5;
+      }
+      if (stId === 'drying' && !job.baseLoadDuration) {
+        job.baseLoadDuration = job.loadDuration || Math.max(0.7, (2.2 * TIME_SCALE) / SPEED);
+      }
+      if (stId === 'drying' && job.phase === 'drying') {
+        job.workerId = null;
+      } else {
+        job.workerId = null;
+        job.phase = 'queued';
+        merged.taskQueue.push(stId);
+      }
+    }
+  }
+
+  // Migration Aufträge (alte Aufträge -> Fichte, Plattenartikel -> 'platte')
+  if (!Array.isArray(merged.orders) || merged.orders.length < 3) {
+    merged.orders = fresh.orders;
+  } else {
+    merged.orders = merged.orders.map(order => ({
+      ...order,
+      items: Array.isArray(order.items)
+        ? order.items.map(it => ({
+            key: it.key,
+            wood: isPanelItem(it.key) ? 'platte' : (WOOD_TYPES[it.wood] ? it.wood : 'fichte'),
+            qty: Math.max(1, Number(it.qty) || 1)
+          }))
+        : [{ key: 'hocker', wood: 'fichte', qty: 1 }]
+    }));
+  }
+
+  // Migration eingehender Lieferungen («Unterwegs», v0.6)
+  if (Array.isArray(parsed.incomingDeliveries)) {
+    let maxDelId = 0;
+    merged.incomingDeliveries = parsed.incomingDeliveries
+      .filter(d => d && typeof d === 'object' && d.kind)
+      .map((d, idx) => {
+        const id = Number(d.id) || (idx + 1);
+        maxDelId = Math.max(maxDelId, id);
+        const dur = Math.max(1, Number(d.duration) || getIncomingDeliveryDuration(d.kind));
+        const rem = d.arriving ? 0 : Math.max(0, Math.min(dur, Number(d.remaining) || 0));
+        return {
+          id,
+          kind: d.kind,
+          itemKey: d.itemKey || (d.kind === 'log' ? 'logs' : d.kind === 'panel' ? 'panels' : 'leim'),
+          wood: d.wood || (d.kind === 'panel' ? 'platte' : d.kind === 'log' ? 'fichte' : null),
+          qty: Math.max(1, Math.floor(Number(d.qty) || 1)),
+          packs: Math.max(1, Math.floor(Number(d.packs) || 1)),
+          label: typeof d.label === 'string' && d.label ? d.label : 'Lieferung',
+          spriteKey: d.spriteKey || 'stamm',
+          duration: dur,
+          remaining: rem,
+          arriving: false
+        };
+      });
+    merged.nextDeliveryId = Math.max(Number(parsed.nextDeliveryId) || 1, maxDelId + 1);
+  }
+
+  // Migration laufender Kunden-Auslieferungen (v0.6)
+  if (Array.isArray(parsed.outgoingDeliveries)) {
+    const validTeamById = new Map(merged.team.map(m => [m.id, m]));
+    let maxOutId = 0;
+    merged.outgoingDeliveries = parsed.outgoingDeliveries
+      .filter(d => d && typeof d === 'object' && Array.isArray(d.items))
+      .map((d, idx) => {
+        const id = Number(d.id) || (idx + 1);
+        maxOutId = Math.max(maxOutId, id);
+        const member = d.workerId != null ? validTeamById.get(d.workerId) : null;
+        const validDriver = member && canWorkerDeliver(member);
+        let status = d.status || 'waiting_worker';
+        if (!validDriver || !['waiting_worker', 'walking_to_van', 'driving_out', 'delivering', 'returning'].includes(status)) {
+          status = 'waiting_worker';
+        }
+        const dur = Math.max(2, Number(d.duration) || getCustomerDeliveryDuration(validDriver ? member.type : 'jung'));
+        const rem = Math.max(0, Math.min(dur, Number(d.remaining) != null ? Number(d.remaining) : dur));
+        return {
+          id,
+          orderId: Number(d.orderId) || 0,
+          customerIndex: Number(d.customerIndex) || 0,
+          items: d.items.map(it => ({
+            key: it.key,
+            wood: isPanelItem(it.key) ? 'platte' : (WOOD_TYPES[it.wood] ? it.wood : 'fichte'),
+            qty: Math.max(1, Number(it.qty) || 1)
+          })),
+          rewardMoney: Math.max(0, Math.round(Number(d.rewardMoney) || 0)),
+          bonusMoney: Math.max(0, Math.round(Number(d.bonusMoney) || 0)),
+          rewardXp: Math.max(0, Math.round(Number(d.rewardXp) || 0)),
+          bonusXp: Math.max(0, Math.round(Number(d.bonusXp) || 0)),
+          lacquered: Boolean(d.lacquered),
+          status,
+          workerId: validDriver ? member.id : null,
+          workerName: validDriver ? member.name : '',
+          workerType: validDriver ? member.type : null,
+          duration: dur,
+          remaining: rem,
+          vanProgress: status === 'delivering' ? 0 : (status === 'returning' ? Math.max(0, Math.min(1, Number(d.vanProgress) || 0)) : 1)
+        };
+      });
+    merged.nextOutgoingId = Math.max(Number(parsed.nextOutgoingId) || 1, maxOutId + 1);
+  }
+
+  merged.soundEnabled = Sound.enabled;
+  merged.musicEnabled = Sound.musicEnabled;
+  return merged;
+}
+
+function buildSaveSummary(id, st, timestamp = Date.now()) {
+  return {
+    id: String(id),
+    name: sanitizeShopName(st && st.shopName, 'Meine Schreinerei'),
+    level: Math.max(1, Math.floor(Number(st && st.level) || 1)),
+    money: Math.max(0, Math.round(Number(st && st.money) || 0)),
+    workshopLevel: Math.max(1, Math.min(WORKSHOPS.length, Number(st && st.workshopLevel) || 1)),
+    lastPlayed: Number(timestamp) || Date.now()
+  };
+}
+
+function readSavesIndex() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return fresh;
+    const raw = localStorage.getItem(SAVES_INDEX_KEY);
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return fresh;
-
-    const rawInv = parsed.inv || {};
-    const rawFurn = (rawInv && rawInv.furniture) || {};
-    const rawLacquered = (rawInv && rawInv.lacqueredFurniture) || {};
-    const rawPanelFurn = (rawInv && rawInv.panelFurniture) || {};
-    const rawSupplies = (rawInv && rawInv.supplies && typeof rawInv.supplies === 'object') ? rawInv.supplies : null;
-
-    const migratedFurniture = {};
-    const migratedLacquered = {};
-    for (const f of FURNITURE) {
-      migratedFurniture[f.id] = normalizeWoodStock(rawFurn[f.id]);
-      migratedLacquered[f.id] = normalizeWoodStock(rawLacquered[f.id]);
+    if (!Array.isArray(parsed)) return [];
+    const valid = [];
+    for (const entry of parsed) {
+      if (!entry || typeof entry !== 'object' || !entry.id) continue;
+      const id = String(entry.id);
+      if (localStorage.getItem(getSaveStorageKey(id)) === null) continue;
+      valid.push({
+        id,
+        name: sanitizeShopName(entry.name, 'Meine Schreinerei'),
+        level: Math.max(1, Math.floor(Number(entry.level) || 1)),
+        money: Math.max(0, Math.round(Number(entry.money) || 0)),
+        workshopLevel: Math.max(1, Math.min(WORKSHOPS.length, Number(entry.workshopLevel) || 1)),
+        lastPlayed: Number(entry.lastPlayed) || 0
+      });
     }
-    const migratedPanelFurn = {};
-    for (const pf of PANEL_FURNITURE) {
-      migratedPanelFurn[pf.id] = Math.max(0, Math.floor(Number(rawPanelFurn[pf.id]) || 0));
-    }
-    const migratedSupplies = {
-      leim: rawSupplies ? Math.max(0, Math.floor(Number(rawSupplies.leim) || 0)) : SUPPLIES.leim.startQty,
-      schrauben: rawSupplies ? Math.max(0, Math.floor(Number(rawSupplies.schrauben) || 0)) : SUPPLIES.schrauben.startQty,
-      duebel: rawSupplies ? Math.max(0, Math.floor(Number(rawSupplies.duebel) || 0)) : SUPPLIES.duebel.startQty
-    };
-
-    const rawBuildings = parsed.buildings || {};
-    const merged = {
-      ...fresh,
-      ...parsed,
-      stats: { ...fresh.stats, ...(parsed.stats || {}) },
-      inv: {
-        logs: normalizeWoodStock(rawInv.logs),
-        rough: normalizeWoodStock(rawInv.rough),
-        dried: normalizeWoodStock(rawInv.dried),
-        planed: normalizeWoodStock(rawInv.planed),
-        panels: Math.max(0, Math.floor(Number(rawInv.panels) || 0)),
-        panelCuts: Math.max(0, Math.floor(Number(rawInv.panelCuts) || 0)),
-        cncParts: Math.max(0, Math.floor(Number(rawInv.cncParts) || 0)),
-        supplies: migratedSupplies,
-        furniture: migratedFurniture,
-        lacqueredFurniture: migratedLacquered,
-        panelFurniture: migratedPanelFurn
-      },
-      machines: { ...fresh.machines, ...(parsed.machines || {}) },
-      buildings: {
-        panelYard: Boolean(rawBuildings.panelYard),
-        panelSaw: Boolean(rawBuildings.panelSaw),
-        paintBooth: Boolean(rawBuildings.paintBooth)
-      },
-      stationJobs: { ...fresh.stationJobs, ...(parsed.stationJobs || {}) },
-      incomingDeliveries: [],
-      outgoingDeliveries: []
-    };
-
-    merged.workshopLevel = Math.max(1, Math.min(WORKSHOPS.length, Number(merged.workshopLevel) || 1));
-
-    // Migration Mitarbeiter (v0.1–v0.3 workerCount -> v0.4 team als Jungschreiner, Mann)
-    const legacyMaleNames = ['Sepp', 'Reto', 'Beat', 'Lukas', 'Nico'];
-    if (Array.isArray(parsed.team) && parsed.team.length > 0) {
-      merged.team = parsed.team.map((m, idx) => ({
-        id: typeof m.id === 'number' ? m.id : idx,
-        name: (typeof m.name === 'string' && m.name.trim()) ? m.name.trim().slice(0, WORKER_NAME_MAX_LEN) : (legacyMaleNames[idx] || `Schreiner ${idx + 1}`),
-        type: WORKER_TYPES[m.type] ? m.type : 'jung',
-        gender: m.gender === 'w' ? 'w' : 'm',
-        isStarter: Boolean(m.isStarter || idx === 0 && m.id === 0)
-      }));
-    } else {
-      const legacyCount = Math.max(1, Math.min(5, Number(parsed.workerCount) || 1));
-      merged.team = [];
-      for (let i = 0; i < legacyCount; i++) {
-        merged.team.push({
-          id: i,
-          name: legacyMaleNames[i] || `Schreiner ${i + 1}`,
-          type: 'jung',
-          gender: 'm',
-          isStarter: i === 0
-        });
-      }
-    }
-    const maxWorkerId = merged.team.reduce((mx, m) => Math.max(mx, m.id), 0);
-    merged.nextWorkerId = Math.max(Number(parsed.nextWorkerId) || 1, maxWorkerId + 1);
-    delete merged.workerCount;
-
-    // Migration laufender Station-Jobs (alte Jobs -> Fichte, neue v0.5 Stationen inklusive)
-    merged.taskQueue = [];
-    for (const stId of ALL_JOB_STATION_IDS) {
-      const job = merged.stationJobs[stId];
-      if (job) {
-        if (job.wood !== 'platte' && (!job.wood || !WOOD_TYPES[job.wood])) {
-          job.wood = isPanelItem(job.outputKey) ? 'platte' : 'fichte';
-        }
-        if (!job.baseDuration) {
-          job.baseDuration = job.duration || 5;
-        }
-        if (stId === 'drying' && !job.baseLoadDuration) {
-          job.baseLoadDuration = job.loadDuration || Math.max(0.7, (2.2 * TIME_SCALE) / SPEED);
-        }
-        if (stId === 'drying' && job.phase === 'drying') {
-          job.workerId = null;
-        } else {
-          job.workerId = null;
-          job.phase = 'queued';
-          merged.taskQueue.push(stId);
-        }
-      }
-    }
-
-    // Migration Aufträge (alte Aufträge -> Fichte, Plattenartikel -> 'platte')
-    if (!Array.isArray(merged.orders) || merged.orders.length < 3) {
-      merged.orders = fresh.orders;
-    } else {
-      merged.orders = merged.orders.map(order => ({
-        ...order,
-        items: Array.isArray(order.items)
-          ? order.items.map(it => ({
-              key: it.key,
-              wood: isPanelItem(it.key) ? 'platte' : (WOOD_TYPES[it.wood] ? it.wood : 'fichte'),
-              qty: Math.max(1, Number(it.qty) || 1)
-            }))
-          : [{ key: 'hocker', wood: 'fichte', qty: 1 }]
-      }));
-    }
-
-    // Migration eingehender Lieferungen («Unterwegs», v0.6)
-    if (Array.isArray(parsed.incomingDeliveries)) {
-      let maxDelId = 0;
-      merged.incomingDeliveries = parsed.incomingDeliveries
-        .filter(d => d && typeof d === 'object' && d.kind)
-        .map((d, idx) => {
-          const id = Number(d.id) || (idx + 1);
-          maxDelId = Math.max(maxDelId, id);
-          const dur = Math.max(1, Number(d.duration) || getIncomingDeliveryDuration(d.kind));
-          const rem = d.arriving ? 0 : Math.max(0, Math.min(dur, Number(d.remaining) || 0));
-          return {
-            id,
-            kind: d.kind,
-            itemKey: d.itemKey || (d.kind === 'log' ? 'logs' : d.kind === 'panel' ? 'panels' : 'leim'),
-            wood: d.wood || (d.kind === 'panel' ? 'platte' : d.kind === 'log' ? 'fichte' : null),
-            qty: Math.max(1, Math.floor(Number(d.qty) || 1)),
-            packs: Math.max(1, Math.floor(Number(d.packs) || 1)),
-            label: typeof d.label === 'string' && d.label ? d.label : 'Lieferung',
-            spriteKey: d.spriteKey || 'stamm',
-            duration: dur,
-            remaining: rem,
-            arriving: false
-          };
-        });
-      merged.nextDeliveryId = Math.max(Number(parsed.nextDeliveryId) || 1, maxDelId + 1);
-    }
-
-    // Migration laufender Kunden-Auslieferungen (v0.6)
-    if (Array.isArray(parsed.outgoingDeliveries)) {
-      const validTeamById = new Map(merged.team.map(m => [m.id, m]));
-      let maxOutId = 0;
-      merged.outgoingDeliveries = parsed.outgoingDeliveries
-        .filter(d => d && typeof d === 'object' && Array.isArray(d.items))
-        .map((d, idx) => {
-          const id = Number(d.id) || (idx + 1);
-          maxOutId = Math.max(maxOutId, id);
-          const member = d.workerId != null ? validTeamById.get(d.workerId) : null;
-          const validDriver = member && canWorkerDeliver(member);
-          let status = d.status || 'waiting_worker';
-          if (!validDriver || !['waiting_worker', 'walking_to_van', 'driving_out', 'delivering', 'returning'].includes(status)) {
-            status = 'waiting_worker';
-          }
-          const dur = Math.max(2, Number(d.duration) || getCustomerDeliveryDuration(validDriver ? member.type : 'jung'));
-          const rem = Math.max(0, Math.min(dur, Number(d.remaining) != null ? Number(d.remaining) : dur));
-          return {
-            id,
-            orderId: Number(d.orderId) || 0,
-            customerIndex: Number(d.customerIndex) || 0,
-            items: d.items.map(it => ({
-              key: it.key,
-              wood: isPanelItem(it.key) ? 'platte' : (WOOD_TYPES[it.wood] ? it.wood : 'fichte'),
-              qty: Math.max(1, Number(it.qty) || 1)
-            })),
-            rewardMoney: Math.max(0, Math.round(Number(d.rewardMoney) || 0)),
-            bonusMoney: Math.max(0, Math.round(Number(d.bonusMoney) || 0)),
-            rewardXp: Math.max(0, Math.round(Number(d.rewardXp) || 0)),
-            bonusXp: Math.max(0, Math.round(Number(d.bonusXp) || 0)),
-            lacquered: Boolean(d.lacquered),
-            status,
-            workerId: validDriver ? member.id : null,
-            workerName: validDriver ? member.name : '',
-            workerType: validDriver ? member.type : null,
-            duration: dur,
-            remaining: rem,
-            vanProgress: status === 'delivering' ? 0 : (status === 'returning' ? Math.max(0, Math.min(1, Number(d.vanProgress) || 0)) : 1)
-          };
-        });
-      merged.nextOutgoingId = Math.max(Number(parsed.nextOutgoingId) || 1, maxOutId + 1);
-    }
-
-    Sound.enabled = merged.soundEnabled !== false;
-    if (typeof parsed.musicEnabled === 'boolean') {
-      merged.musicEnabled = parsed.musicEnabled;
-    } else if (storedMusicPref !== null) {
-      merged.musicEnabled = storedMusicPref;
-    } else {
-      merged.musicEnabled = true;
-    }
-    Sound.musicEnabled = merged.musicEnabled;
-    writeStoredMusicEnabled(Sound.musicEnabled);
-    return merged;
+    valid.sort((a, b) => b.lastPlayed - a.lastPlayed);
+    return valid;
   } catch (_) {
-    return fresh;
+    return [];
   }
 }
 
+function writeSavesIndex(list) {
+  const sorted = Array.isArray(list) ? list.slice().sort((a, b) => b.lastPlayed - a.lastPlayed) : [];
+  try {
+    localStorage.setItem(SAVES_INDEX_KEY, JSON.stringify(sorted));
+  } catch (_) {}
+  return sorted;
+}
+
+function upsertSaveIndexEntry(entry) {
+  const list = readSavesIndex().filter(item => item.id !== entry.id);
+  list.push(entry);
+  return writeSavesIndex(list);
+}
+
+function initGlobalAudioPrefs() {
+  const storedMusic = readStoredMusicEnabled();
+  if (storedMusic !== null) Sound.musicEnabled = storedMusic;
+  const storedSound = readStoredSoundEnabled();
+  if (storedSound !== null) Sound.enabled = storedSound;
+}
+
+function migrateLegacySaveIfNeeded() {
+  try {
+    const raw = localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return;
+
+    // Globale Audio-Einstellungen aus altem Spielstand übernehmen, falls noch nicht separat gespeichert
+    if (readStoredSoundEnabled() === null && typeof parsed.soundEnabled === 'boolean') {
+      Sound.enabled = parsed.soundEnabled;
+      writeStoredSoundEnabled(Sound.enabled);
+    }
+    if (readStoredMusicEnabled() === null && typeof parsed.musicEnabled === 'boolean') {
+      Sound.musicEnabled = parsed.musicEnabled;
+      writeStoredMusicEnabled(Sound.musicEnabled);
+    }
+
+    const migrated = normalizeLoadedState(parsed, 'Meine Schreinerei');
+    const existing = readSavesIndex();
+    const id = existing.some(s => s.id === 'legacy_v1') ? generateSaveId() : 'legacy_v1';
+    localStorage.setItem(getSaveStorageKey(id), JSON.stringify(migrated));
+    // Erst entfernen, wenn das neue Speicherobjekt sicher geschrieben wurde
+    if (localStorage.getItem(getSaveStorageKey(id)) !== null) {
+      upsertSaveIndexEntry(buildSaveSummary(id, migrated, Date.now()));
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
+    }
+  } catch (_) {}
+}
+
+initGlobalAudioPrefs();
+migrateLegacySaveIfNeeded();
+
+let state = createInitialState(DEFAULT_SHOP_NAME);
+
 let lastSaveAt = 0;
 function saveState(force = false) {
+  if (appMode !== 'playing' || !activeSaveId || !state) return false;
   const now = performance.now();
-  if (!force && now - lastSaveAt < 900) return;
+  if (!force && now - lastSaveAt < 900) return false;
   lastSaveAt = now;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    state.soundEnabled = Sound.enabled;
+    state.musicEnabled = Sound.musicEnabled;
+    localStorage.setItem(getSaveStorageKey(activeSaveId), JSON.stringify(state));
+    upsertSaveIndexEntry(buildSaveSummary(activeSaveId, state, Date.now()));
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function resetRuntimeEntities() {
+  workers = [];
+  particles = [];
+  floatingTexts = [];
+  tapRipples = [];
+  trucks = [];
+  flyingImages = [];
+  upgradeAnims = {};
+  workshopTransition = null;
+  logPilePop = 0;
+  panelPilePop = 0;
+  recentOrderFurnitureIds = [];
+  lastBuiltFurniture = { id: 'hocker', wood: 'fichte', lacquered: false };
+  hoveredStationId = null;
+}
+
+function loadSaveSlot(saveId) {
+  try {
+    const raw = localStorage.getItem(getSaveStorageKey(saveId));
+    if (!raw) {
+      showToast('Spielstand konnte nicht gefunden werden.', 'warn');
+      renderSavesList();
+      refreshMenuHomeState();
+      return false;
+    }
+    const parsed = JSON.parse(raw);
+    const idxEntry = readSavesIndex().find(s => s.id === saveId);
+    const fallbackName = idxEntry ? idxEntry.name : 'Meine Schreinerei';
+    state = normalizeLoadedState(parsed, fallbackName);
+    activeSaveId = saveId;
+    enterGameSession();
+    saveState(true);
+    return true;
+  } catch (_) {
+    showToast('Spielstand konnte nicht geladen werden.', 'warn');
+    return false;
+  }
+}
+
+function createNewSaveSlot(shopName) {
+  const cleanName = sanitizeShopName(shopName, DEFAULT_SHOP_NAME);
+  const id = generateSaveId();
+  state = createInitialState(cleanName);
+  activeSaveId = id;
+  enterGameSession();
+  saveState(true);
+  showToast(`Willkommen in «${state.shopName}»!`, 'good');
+  return true;
+}
+
+function renameSaveSlot(saveId, newName) {
+  const cleanName = sanitizeShopName(newName, '');
+  if (!cleanName) return false;
+  try {
+    const key = getSaveStorageKey(saveId);
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        parsed.shopName = cleanName;
+        localStorage.setItem(key, JSON.stringify(parsed));
+      }
+    }
+    const list = readSavesIndex();
+    const target = list.find(s => s.id === saveId);
+    if (target) {
+      target.name = cleanName;
+      writeSavesIndex(list);
+    }
+    if (activeSaveId === saveId && state) {
+      state.shopName = cleanName;
+      updateHud();
+    }
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function deleteSaveSlot(saveId) {
+  try {
+    localStorage.removeItem(getSaveStorageKey(saveId));
   } catch (_) {}
+  const list = readSavesIndex().filter(s => s.id !== saveId);
+  writeSavesIndex(list);
+  if (activeSaveId === saveId) {
+    activeSaveId = null;
+  }
+  return true;
 }
 
 // ==========================================================================
@@ -3501,25 +3720,18 @@ function upgradeWorkshop() {
 
 
 function resetGame() {
-  localStorage.removeItem(STORAGE_KEY);
-  state = createInitialState();
+  const keepName = sanitizeShopName(state && state.shopName, DEFAULT_SHOP_NAME);
+  if (!activeSaveId) {
+    activeSaveId = generateSaveId();
+  }
+  state = createInitialState(keepName);
   state.soundEnabled = Sound.enabled;
   state.musicEnabled = Sound.musicEnabled;
-  workers = [];
-  particles = [];
-  floatingTexts = [];
-  trucks = [];
-  flyingImages = [];
-  upgradeAnims = {};
-  workshopTransition = null;
-  logPilePop = 0;
-  panelPilePop = 0;
-  recentOrderFurnitureIds = [];
-  lastBuiltFurniture = { id: 'hocker', wood: 'fichte', lacquered: false };
+  resetRuntimeEntities();
   syncWorkersWithState();
   resetCameraView(false);
   Sound.tap();
-  showToast('Neues Spiel gestartet!');
+  showToast(`«${state.shopName}» wurde neu gestartet!`);
   closeModal();
   updateHud();
   saveState(true);
@@ -5455,6 +5667,108 @@ const elBadgeShop = document.getElementById('badge-shop');
 const elBtnBuyLog = document.getElementById('btn-buy-log');
 const elBtnBuyLogSub = document.getElementById('btn-buy-log-sub');
 const elBtnBuyPanel = document.getElementById('btn-buy-panel');
+const elHudShopName = document.getElementById('hud-shop-name');
+const elGameShell = document.getElementById('game-shell');
+const elMainMenu = document.getElementById('main-menu');
+const elMenuViewHome = document.getElementById('menu-view-home');
+const elMenuViewNew = document.getElementById('menu-view-new');
+const elMenuViewSaves = document.getElementById('menu-view-saves');
+const elMenuBtnContinue = document.getElementById('menu-btn-continue');
+const elMenuContinueSub = document.getElementById('menu-continue-sub');
+const elMenuBtnNew = document.getElementById('menu-btn-new');
+const elMenuMusicHint = document.getElementById('menu-music-hint');
+const elMenuNewInput = document.getElementById('menu-new-name-input');
+const elMenuNewCharCount = document.getElementById('menu-new-char-count');
+const elMenuNewDice = document.getElementById('menu-new-dice');
+const elMenuNewError = document.getElementById('menu-new-error');
+const elMenuNewBack = document.getElementById('menu-new-back');
+const elMenuNewCancel = document.getElementById('menu-new-cancel');
+const elMenuNewStart = document.getElementById('menu-new-start');
+const elMenuSavesSub = document.getElementById('menu-saves-sub');
+const elMenuSavesList = document.getElementById('menu-saves-list');
+const elMenuSavesBack = document.getElementById('menu-saves-back');
+const elMenuSavesNew = document.getElementById('menu-saves-new');
+
+function syncAudioButtonsUI() {
+  const musicPairs = [
+    {
+      btn: document.getElementById('btn-music'),
+      on: document.getElementById('icon-music-on'),
+      off: document.getElementById('icon-music-off')
+    },
+    {
+      btn: document.getElementById('menu-btn-music'),
+      on: document.getElementById('menu-icon-music-on'),
+      off: document.getElementById('menu-icon-music-off')
+    }
+  ];
+  for (const p of musicPairs) {
+    if (p.on) p.on.classList.toggle('hidden', !Sound.musicEnabled);
+    if (p.off) p.off.classList.toggle('hidden', Sound.musicEnabled);
+    if (p.btn) {
+      p.btn.classList.toggle('is-muted', !Sound.musicEnabled);
+      p.btn.setAttribute('aria-pressed', Sound.musicEnabled ? 'true' : 'false');
+      p.btn.title = Sound.musicEnabled ? 'Musik ausstellen' : 'Musik einschalten';
+    }
+  }
+
+  const soundPairs = [
+    {
+      btn: document.getElementById('btn-sound'),
+      on: document.getElementById('icon-sound-on'),
+      off: document.getElementById('icon-sound-off')
+    },
+    {
+      btn: document.getElementById('menu-btn-sound'),
+      on: document.getElementById('menu-icon-sound-on'),
+      off: document.getElementById('menu-icon-sound-off')
+    }
+  ];
+  for (const p of soundPairs) {
+    if (p.on) p.on.classList.toggle('hidden', !Sound.enabled);
+    if (p.off) p.off.classList.toggle('hidden', Sound.enabled);
+    if (p.btn) {
+      p.btn.classList.toggle('is-muted', !Sound.enabled);
+      p.btn.setAttribute('aria-pressed', Sound.enabled ? 'true' : 'false');
+      p.btn.title = Sound.enabled ? 'Geräusche ausstellen' : 'Geräusche einschalten';
+    }
+  }
+
+  if (elMenuMusicHint) {
+    const hideHint = !Sound.musicEnabled || Sound.musicStarted;
+    elMenuMusicHint.classList.toggle('hidden', hideHint);
+  }
+}
+
+function toggleMusicSetting() {
+  const nextOn = !Sound.musicEnabled;
+  Sound.setMusicEnabled(nextOn);
+  if (state) state.musicEnabled = Sound.musicEnabled;
+  if (Sound.enabled) {
+    Sound.unlock(true);
+    Sound.tap();
+  }
+  syncAudioButtonsUI();
+  if (appMode === 'playing') {
+    saveState(true);
+  }
+}
+
+function toggleSoundSetting() {
+  Sound.enabled = !Sound.enabled;
+  writeStoredSoundEnabled(Sound.enabled);
+  if (state) state.soundEnabled = Sound.enabled;
+  if (Sound.enabled) {
+    Sound.unlock();
+    Sound.tap();
+  } else {
+    Sound.stopAllSfx();
+  }
+  syncAudioButtonsUI();
+  if (appMode === 'playing') {
+    saveState(true);
+  }
+}
 
 function renderHudWoodDots(container, countsByWood) {
   if (!container) return;
@@ -5480,6 +5794,9 @@ function pickDominantWood(countsByWood) {
 }
 
 function updateHud() {
+  if (elHudShopName) {
+    elHudShopName.textContent = sanitizeShopName(state && state.shopName, 'Meine Schreinerei');
+  }
   elMoney.textContent = state.money;
   elLevel.textContent = state.level;
 
@@ -5588,25 +5905,7 @@ function updateHud() {
     elBadgeShop.classList.add('hidden');
   }
 
-  const btnMusic = document.getElementById('btn-music');
-  const iconMusicOn = document.getElementById('icon-music-on');
-  const iconMusicOff = document.getElementById('icon-music-off');
-  if (iconMusicOn) iconMusicOn.classList.toggle('hidden', !Sound.musicEnabled);
-  if (iconMusicOff) iconMusicOff.classList.toggle('hidden', Sound.musicEnabled);
-  if (btnMusic) {
-    btnMusic.classList.toggle('is-muted', !Sound.musicEnabled);
-    btnMusic.setAttribute('aria-pressed', Sound.musicEnabled ? 'true' : 'false');
-    btnMusic.title = Sound.musicEnabled ? 'Musik ausstellen' : 'Musik einschalten';
-  }
-
-  const btnSound = document.getElementById('btn-sound');
-  document.getElementById('icon-sound-on').classList.toggle('hidden', !Sound.enabled);
-  document.getElementById('icon-sound-off').classList.toggle('hidden', Sound.enabled);
-  if (btnSound) {
-    btnSound.classList.toggle('is-muted', !Sound.enabled);
-    btnSound.setAttribute('aria-pressed', Sound.enabled ? 'true' : 'false');
-    btnSound.title = Sound.enabled ? 'Geräusche ausstellen' : 'Geräusche einschalten';
-  }
+  syncAudioButtonsUI();
 
   updateLiveTransitDom();
   updateHintBanner();
@@ -5785,7 +6084,7 @@ let pendingModalRefresh = false;
 function safeRefreshOpenModal(allowedTypes = null) {
   if (!openModal) return;
   if (allowedTypes && !allowedTypes.includes(openModal.type)) return;
-  if (openModal.type === 'hire') return;
+  if (openModal.type === 'hire' || openModal.type === 'gameMenu' || openModal.type === 'help') return;
   if (openModal.type === 'shop' && openModal.renamingWorkerId != null) return;
   if (modalPointerDown) {
     pendingModalRefresh = true;
@@ -5854,6 +6153,8 @@ function renderModal() {
     renderFurnitureStockModal();
   } else if (openModal.type === 'deliveries') {
     renderDeliveriesModal();
+  } else if (openModal.type === 'gameMenu') {
+    renderGameMenuModal();
   } else if (openModal.type === 'help') {
     renderHelpModal();
   }
@@ -8030,6 +8331,96 @@ function renderDeliveriesModal() {
   elModalBody.appendChild(btnRow);
 }
 
+function renderGameMenuModal() {
+  const curWs = getWorkshopInfo();
+  const shopName = sanitizeShopName(state && state.shopName, 'Meine Schreinerei');
+  elModalTitle.textContent = 'Schreinerei-Menü';
+  elModalSub.textContent = `${shopName} · Stufe ${state.level} · ${state.money} CHF`;
+
+  const summary = document.createElement('div');
+  summary.className = 'game-menu-summary';
+  summary.innerHTML = `
+    <img src="${ASSET_FILES[curWs.bgKey]}" class="menu-preview-thumb" alt="">
+    <div class="menu-preview-info">
+      <strong>${escapeHtml(shopName)}</strong>
+      <span>St.${curWs.level} ${escapeHtml(curWs.name)} · Team: ${state.team.length} / ${curWs.maxWorkers}</span>
+    </div>
+  `;
+  elModalBody.appendChild(summary);
+
+  if (openModal && openModal.justSaved) {
+    const savedBadge = document.createElement('div');
+    savedBadge.className = 'game-menu-saved-badge';
+    savedBadge.textContent = 'Gespeichert ✓';
+    elModalBody.appendChild(savedBadge);
+  }
+
+  const actions = document.createElement('div');
+  actions.className = 'game-menu-actions';
+
+  const saveBtn = document.createElement('button');
+  saveBtn.type = 'button';
+  saveBtn.className = 'modal-btn game-menu-btn btn-green';
+  saveBtn.textContent = (openModal && openModal.justSaved) ? '💾 Gespeichert ✓' : '💾 Speichern';
+  saveBtn.onclick = () => {
+    saveState(true);
+    Sound.complete();
+    showToast('Gespeichert ✓', 'good');
+    if (openModal) openModal.justSaved = true;
+    renderModal();
+  };
+  actions.appendChild(saveBtn);
+
+  const menuBtn = document.createElement('button');
+  menuBtn.type = 'button';
+  menuBtn.className = 'modal-btn game-menu-btn btn-amber';
+  menuBtn.textContent = '🏠 Zum Hauptmenü';
+  menuBtn.onclick = () => {
+    Sound.tap();
+    returnToMainMenu();
+  };
+  actions.appendChild(menuBtn);
+
+  const audioGrid = document.createElement('div');
+  audioGrid.className = 'game-menu-audio-grid';
+
+  const musicToggle = document.createElement('button');
+  musicToggle.type = 'button';
+  musicToggle.className = `game-menu-toggle-btn ${Sound.musicEnabled ? 'is-on' : ''}`;
+  musicToggle.dataset.musicToggle = '1';
+  musicToggle.innerHTML = `<span>🎵 Musik</span><span class="toggle-pill">${Sound.musicEnabled ? 'AN' : 'AUS'}</span>`;
+  musicToggle.onclick = () => {
+    toggleMusicSetting();
+    renderModal();
+  };
+  audioGrid.appendChild(musicToggle);
+
+  const soundToggle = document.createElement('button');
+  soundToggle.type = 'button';
+  soundToggle.className = `game-menu-toggle-btn ${Sound.enabled ? 'is-on' : ''}`;
+  soundToggle.dataset.soundToggle = '1';
+  soundToggle.innerHTML = `<span>🔊 Geräusche</span><span class="toggle-pill">${Sound.enabled ? 'AN' : 'AUS'}</span>`;
+  soundToggle.onclick = () => {
+    toggleSoundSetting();
+    renderModal();
+  };
+  audioGrid.appendChild(soundToggle);
+
+  actions.appendChild(audioGrid);
+
+  const helpBtn = document.createElement('button');
+  helpBtn.type = 'button';
+  helpBtn.className = 'modal-btn btn-blue';
+  helpBtn.textContent = '❓ Spielhilfe & Statistik';
+  helpBtn.onclick = () => {
+    Sound.tap();
+    openNamedModal('help');
+  };
+  actions.appendChild(helpBtn);
+
+  elModalBody.appendChild(actions);
+}
+
 function renderHelpModal() {
   elModalTitle.textContent = 'So funktioniert Holzwerk';
   elModalSub.textContent = 'Deine Schreinerei – vom Baumstamm & Plattenmaterial bis zur Kunden-Auslieferung!';
@@ -8040,7 +8431,7 @@ function renderHelpModal() {
     <div class="help-step"><strong>1. Vorausplanen &amp; Lieferzeiten</strong>Stämme, Platten &amp; Kleinmaterial (Leim, Schrauben, Dübel) brauchen Lieferzeit («Unterwegs») – der Lastwagen fährt über die vordere Spur ans Holzlager.</div>
     <div class="help-step"><strong>2. Massivholz, Platten &amp; Direktverkauf</strong>Sägen → Trocknen → Hobeln → Möbel bauen. Ware ohne Auftrag kannst du im Lager (oben rechts auf «Möbel») direkt für 60 % verkaufen!</div>
     <div class="help-step"><strong>3. Auslieferung mit Lieferwagen</strong>Beim Abgeben fährt ein freier Jungschreiner (⭐) oder Erfahrener (👑, ×0.75) über die hintere Spur raus – Lehrlinge (🎓) dürfen nicht liefern!</div>
-    <div class="help-step"><strong>4. Team, Namen, Audio &amp; Kamera</strong>Gib deinen Mitarbeitenden eigene Namen (im Shop per ✏️). Oben rechts lassen sich 🎵 Musik und 🔊 Geräusche getrennt schalten. Mit 1 Finger verschieben, mit 2 Fingern zoomen!</div>
+    <div class="help-step"><strong>4. Team, Speichern, Audio &amp; Kamera</strong>Gib deinen Mitarbeitenden eigene Namen (im Shop per ✏️). Über «☰» oben rechts kannst du speichern oder ins Hauptmenü zu anderen Spielständen wechseln. Mit 1 Finger verschieben, mit 2 Fingern zoomen!</div>
   `;
   elModalBody.appendChild(steps);
 
@@ -8049,6 +8440,7 @@ function renderHelpModal() {
   statsBox.className = 'station-summary';
   statsBox.innerHTML = `
     <div class="station-stats">
+      <span class="stat-chip good">Schreinerei: ${escapeHtml(sanitizeShopName(state.shopName, 'Meine Schreinerei'))}</span>
       <span class="stat-chip good">Werkstatt: St.${curWs.level} ${curWs.name}</span>
       <span class="stat-chip">Team: ${state.team.length} / ${curWs.maxWorkers}</span>
       <span class="stat-chip">Gelieferte Aufträge: ${state.stats.ordersCompleted}</span>
@@ -8063,7 +8455,7 @@ function renderHelpModal() {
   const resetBtn = document.createElement('button');
   resetBtn.type = 'button';
   resetBtn.className = 'modal-btn btn-red';
-  resetBtn.textContent = 'Spielstand zurücksetzen (Neustart)';
+  resetBtn.textContent = 'Diesen Spielstand zurücksetzen (Neustart)';
   resetBtn.onclick = () => {
     if (resetBtn.dataset.confirm === '1') {
       resetGame();
@@ -8073,6 +8465,359 @@ function renderHelpModal() {
     }
   };
   elModalBody.appendChild(resetBtn);
+}
+
+// ==========================================================================
+// HAUPTMENÜ-LOGIK & SPIELSTAND-VERWALTUNG (v0.9)
+// ==========================================================================
+let menuView = 'home'; // 'home' | 'new' | 'saves'
+let menuRenamingId = null;
+let menuDeletingId = null;
+let shopSuggestionIndex = 0;
+
+function formatLastPlayed(timestamp) {
+  const ts = Number(timestamp);
+  if (!ts || !Number.isFinite(ts)) return 'unbekannt';
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return 'unbekannt';
+  const pad = n => String(n).padStart(2, '0');
+  return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function pickNextShopNameSuggestion(currentVal = '') {
+  const cur = String(currentVal || '').trim().toLowerCase();
+  for (let i = 0; i < SHOP_NAME_SUGGESTIONS.length; i++) {
+    const candidate = SHOP_NAME_SUGGESTIONS[(shopSuggestionIndex + i) % SHOP_NAME_SUGGESTIONS.length];
+    if (candidate.toLowerCase() !== cur) {
+      shopSuggestionIndex = (shopSuggestionIndex + i + 1) % SHOP_NAME_SUGGESTIONS.length;
+      return candidate;
+    }
+  }
+  return DEFAULT_SHOP_NAME;
+}
+
+function updateNewGameNameUI() {
+  if (!elMenuNewInput) return;
+  const val = elMenuNewInput.value.slice(0, SHOP_NAME_MAX_LEN);
+  if (elMenuNewInput.value !== val) elMenuNewInput.value = val;
+  const trimmed = val.trim();
+  if (elMenuNewCharCount) {
+    elMenuNewCharCount.textContent = `${val.length} / ${SHOP_NAME_MAX_LEN}`;
+  }
+  const isValid = trimmed.length > 0 && trimmed.length <= SHOP_NAME_MAX_LEN;
+  if (elMenuNewStart) elMenuNewStart.disabled = !isValid;
+  if (elMenuNewError && isValid) elMenuNewError.classList.add('hidden');
+}
+
+function refreshMenuHomeState() {
+  const saves = readSavesIndex();
+  if (elMenuBtnContinue) {
+    elMenuBtnContinue.disabled = saves.length === 0;
+  }
+  if (elMenuContinueSub) {
+    if (saves.length === 0) {
+      elMenuContinueSub.textContent = 'Noch kein Spielstand vorhanden';
+    } else if (saves.length === 1) {
+      elMenuContinueSub.textContent = `«${saves[0].name}» · St. ${saves[0].level} · ${saves[0].money} CHF`;
+    } else {
+      elMenuContinueSub.textContent = `«${saves[0].name}» · ${saves.length} Spielstände`;
+    }
+  }
+}
+
+function renderSavesList() {
+  if (!elMenuSavesList) return;
+  const saves = readSavesIndex();
+  elMenuSavesList.innerHTML = '';
+
+  if (elMenuSavesSub) {
+    if (saves.length === 0) {
+      elMenuSavesSub.textContent = 'Noch keine Spielstände gespeichert';
+    } else if (saves.length === 1) {
+      elMenuSavesSub.textContent = '1 Spielstand – tippe zum Weiterspielen';
+    } else {
+      elMenuSavesSub.textContent = `${saves.length} Spielstände (neuester oben) – tippe zum Laden`;
+    }
+  }
+
+  if (saves.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'save-empty-box';
+    empty.innerHTML = `<div>Hier ist es noch ganz leer – starte deine erste Schreinerei!</div>`;
+    const startBtn = document.createElement('button');
+    startBtn.type = 'button';
+    startBtn.className = 'modal-btn btn-amber';
+    startBtn.textContent = '🪵 Neues Spiel starten';
+    startBtn.onclick = () => {
+      Sound.tap();
+      setMenuView('new');
+    };
+    empty.appendChild(startBtn);
+    elMenuSavesList.appendChild(empty);
+    return;
+  }
+
+  for (const save of saves) {
+    const wsInfo = getWorkshopInfo(save.workshopLevel);
+    const thumbSrc = ASSET_FILES[wsInfo.bgKey] || ASSET_FILES.bg_werkstatt;
+
+    const card = document.createElement('div');
+    card.className = 'save-card';
+
+    const mainRow = document.createElement('div');
+    mainRow.className = 'save-card-main-row';
+
+    const loadArea = document.createElement('button');
+    loadArea.type = 'button';
+    loadArea.className = 'save-card-load-area';
+    loadArea.setAttribute('aria-label', `Spielstand ${save.name} laden`);
+    loadArea.innerHTML = `
+      <div class="save-thumb-wrap">
+        <img src="${thumbSrc}" class="save-thumb-img" alt="">
+        <span class="save-ws-badge">Werkstatt St.${wsInfo.level}</span>
+      </div>
+      <div class="save-info">
+        <div class="save-name-line">
+          <span class="save-name">${escapeHtml(save.name)}</span>
+        </div>
+        <div class="save-stats-row">
+          <span class="save-chip level">⭐ Stufe ${save.level}</span>
+          <span class="save-chip money">💰 ${save.money} CHF</span>
+          <span class="save-chip">🏠 ${escapeHtml(wsInfo.name)}</span>
+        </div>
+        <div class="save-last-played">Zuletzt gespielt am ${escapeHtml(formatLastPlayed(save.lastPlayed))}</div>
+      </div>
+    `;
+    loadArea.onclick = () => {
+      Sound.unlock();
+      Sound.tap();
+      loadSaveSlot(save.id);
+    };
+
+    const tools = document.createElement('div');
+    tools.className = 'save-card-tools';
+
+    const renameBtn = document.createElement('button');
+    renameBtn.type = 'button';
+    renameBtn.className = 'save-tool-btn';
+    renameBtn.title = 'Schreinerei umbenennen';
+    renameBtn.setAttribute('aria-label', `${save.name} umbenennen`);
+    renameBtn.textContent = '✏️';
+    renameBtn.onclick = (e) => {
+      e.stopPropagation();
+      Sound.tap();
+      menuDeletingId = null;
+      menuRenamingId = (menuRenamingId === save.id) ? null : save.id;
+      renderSavesList();
+    };
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'save-tool-btn danger';
+    delBtn.title = 'Spielstand löschen';
+    delBtn.setAttribute('aria-label', `${save.name} löschen`);
+    delBtn.textContent = '🗑️';
+    delBtn.onclick = (e) => {
+      e.stopPropagation();
+      Sound.tap();
+      menuRenamingId = null;
+      menuDeletingId = (menuDeletingId === save.id) ? null : save.id;
+      renderSavesList();
+    };
+
+    tools.appendChild(renameBtn);
+    tools.appendChild(delBtn);
+
+    mainRow.appendChild(loadArea);
+    mainRow.appendChild(tools);
+    card.appendChild(mainRow);
+
+    // Inline Umbenennen
+    if (menuRenamingId === save.id) {
+      const box = document.createElement('div');
+      box.className = 'save-inline-box';
+
+      const head = document.createElement('div');
+      head.className = 'hire-name-head';
+      const lbl = document.createElement('strong');
+      lbl.textContent = 'Neuer Name deiner Schreinerei:';
+      const cnt = document.createElement('span');
+      cnt.className = 'hire-char-count';
+      cnt.textContent = `${save.name.length} / ${SHOP_NAME_MAX_LEN}`;
+      head.appendChild(lbl);
+      head.appendChild(cnt);
+
+      const row = document.createElement('div');
+      row.className = 'team-rename-row';
+
+      const inp = document.createElement('input');
+      inp.type = 'text';
+      inp.className = 'team-rename-input';
+      inp.maxLength = SHOP_NAME_MAX_LEN;
+      inp.value = save.name;
+      inp.placeholder = DEFAULT_SHOP_NAME;
+
+      const saveRenameBtn = document.createElement('button');
+      saveRenameBtn.type = 'button';
+      saveRenameBtn.className = 'team-rename-save-btn';
+      saveRenameBtn.textContent = '✓ Speichern';
+
+      const cancelRenameBtn = document.createElement('button');
+      cancelRenameBtn.type = 'button';
+      cancelRenameBtn.className = 'team-rename-cancel-btn';
+      cancelRenameBtn.title = 'Abbrechen';
+      cancelRenameBtn.textContent = '✕';
+
+      const commitRename = () => {
+        const trimmed = inp.value.replace(/\s+/g, ' ').trim().slice(0, SHOP_NAME_MAX_LEN);
+        if (!trimmed) {
+          Sound.error();
+          return;
+        }
+        renameSaveSlot(save.id, trimmed);
+        menuRenamingId = null;
+        Sound.complete();
+        showToast(`Umbenannt zu «${trimmed}»`, 'good');
+        refreshMenuHomeState();
+        renderSavesList();
+      };
+
+      inp.addEventListener('input', () => {
+        if (inp.value.length > SHOP_NAME_MAX_LEN) inp.value = inp.value.slice(0, SHOP_NAME_MAX_LEN);
+        cnt.textContent = `${inp.value.length} / ${SHOP_NAME_MAX_LEN}`;
+        saveRenameBtn.disabled = inp.value.trim().length === 0;
+      });
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          commitRename();
+        } else if (e.key === 'Escape') {
+          menuRenamingId = null;
+          renderSavesList();
+        }
+      });
+
+      saveRenameBtn.onclick = commitRename;
+      cancelRenameBtn.onclick = () => {
+        Sound.tap();
+        menuRenamingId = null;
+        renderSavesList();
+      };
+
+      row.appendChild(inp);
+      row.appendChild(saveRenameBtn);
+      row.appendChild(cancelRenameBtn);
+
+      box.appendChild(head);
+      box.appendChild(row);
+      card.appendChild(box);
+
+      setTimeout(() => {
+        inp.focus();
+        inp.select();
+      }, 20);
+    }
+
+    // Sicherheitsfrage beim Löschen
+    if (menuDeletingId === save.id) {
+      const delBox = document.createElement('div');
+      delBox.className = 'save-inline-box delete-confirm';
+      delBox.innerHTML = `<div class="save-confirm-text">Möchtest du «${escapeHtml(save.name)}» wirklich dauerhaft löschen?</div>`;
+
+      const actRow = document.createElement('div');
+      actRow.className = 'save-confirm-actions';
+
+      const cancelDelBtn = document.createElement('button');
+      cancelDelBtn.type = 'button';
+      cancelDelBtn.className = 'modal-btn btn-blue';
+      cancelDelBtn.textContent = 'Abbrechen';
+      cancelDelBtn.onclick = () => {
+        Sound.tap();
+        menuDeletingId = null;
+        renderSavesList();
+      };
+
+      const confirmDelBtn = document.createElement('button');
+      confirmDelBtn.type = 'button';
+      confirmDelBtn.className = 'modal-btn btn-red';
+      confirmDelBtn.textContent = '🗑️ Ja, löschen';
+      confirmDelBtn.onclick = () => {
+        deleteSaveSlot(save.id);
+        menuDeletingId = null;
+        Sound.wood();
+        showToast(`«${save.name}» wurde gelöscht.`, 'warn');
+        refreshMenuHomeState();
+        renderSavesList();
+      };
+
+      actRow.appendChild(cancelDelBtn);
+      actRow.appendChild(confirmDelBtn);
+      delBox.appendChild(actRow);
+      card.appendChild(delBox);
+    }
+
+    elMenuSavesList.appendChild(card);
+  }
+}
+
+function setMenuView(view) {
+  menuView = view;
+  menuRenamingId = null;
+  menuDeletingId = null;
+  if (elMenuViewHome) elMenuViewHome.classList.toggle('hidden', view !== 'home');
+  if (elMenuViewNew) elMenuViewNew.classList.toggle('hidden', view !== 'new');
+  if (elMenuViewSaves) elMenuViewSaves.classList.toggle('hidden', view !== 'saves');
+
+  if (view === 'home') {
+    refreshMenuHomeState();
+  } else if (view === 'new') {
+    if (elMenuNewInput) {
+      elMenuNewInput.value = DEFAULT_SHOP_NAME;
+      shopSuggestionIndex = 1;
+      updateNewGameNameUI();
+      setTimeout(() => {
+        elMenuNewInput.focus();
+        elMenuNewInput.select();
+      }, 30);
+    }
+    if (elMenuNewError) elMenuNewError.classList.add('hidden');
+  } else if (view === 'saves') {
+    renderSavesList();
+  }
+  syncAudioButtonsUI();
+}
+
+function showMainMenu(initialView = 'home') {
+  appMode = 'menu';
+  closeModal();
+  cancelActiveGestures();
+  Sound.stopAllSfx();
+  if (elGameShell) elGameShell.classList.add('in-menu');
+  if (elMainMenu) elMainMenu.classList.remove('hidden');
+  setMenuView(initialView);
+}
+
+function enterGameSession() {
+  closeModal();
+  cancelActiveGestures();
+  resetRuntimeEntities();
+  appMode = 'playing';
+  if (elMainMenu) elMainMenu.classList.add('hidden');
+  if (elGameShell) elGameShell.classList.remove('in-menu');
+  syncWorkersWithState();
+  resizeCanvas();
+  resetCameraView(false);
+  updateHud();
+  lastFrame = performance.now();
+  autoSaveAccum = 0;
+}
+
+function returnToMainMenu() {
+  if (appMode === 'playing' && activeSaveId) {
+    saveState(true);
+    showToast('Gespeichert ✓', 'good');
+  }
+  showMainMenu('home');
 }
 
 // ==========================================================================
@@ -8143,7 +8888,7 @@ function getTwoPointerMetrics() {
 }
 
 canvas.addEventListener('pointerdown', (e) => {
-  if (!assetsReady || openModal || e.target !== canvas) return;
+  if (appMode !== 'playing' || !assetsReady || openModal || e.target !== canvas) return;
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   Sound.unlock();
 
@@ -8177,7 +8922,7 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 
 canvas.addEventListener('pointermove', (e) => {
-  if (!assetsReady || openModal) return;
+  if (appMode !== 'playing' || !assetsReady || openModal) return;
 
   if (activePointers.has(e.pointerId)) {
     activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -8310,7 +9055,7 @@ canvas.addEventListener('pointercancel', (e) => handlePointerEnd(e, true));
 
 // PC: Mausrad-Zoom um den Mauszeiger
 canvas.addEventListener('wheel', (e) => {
-  if (!assetsReady || openModal) return;
+  if (appMode !== 'playing' || !assetsReady || openModal) return;
   e.preventDefault();
   camera.vx = 0;
   camera.vy = 0;
@@ -8341,43 +9086,128 @@ document.getElementById('btn-furniture-stock').addEventListener('click', () => {
 document.getElementById('btn-help').addEventListener('click', () => {
   Sound.unlock(); Sound.tap(); openNamedModal('help');
 });
-const elBtnMusic = document.getElementById('btn-music');
-if (elBtnMusic) {
-  elBtnMusic.addEventListener('click', () => {
-    const nextOn = !Sound.musicEnabled;
-    Sound.setMusicEnabled(nextOn);
-    state.musicEnabled = Sound.musicEnabled;
-    if (Sound.enabled) {
-      Sound.unlock(true);
-      Sound.tap();
-    }
-    updateHud();
-    saveState(true);
+const elBtnGameMenu = document.getElementById('btn-game-menu');
+if (elBtnGameMenu) {
+  elBtnGameMenu.addEventListener('click', () => {
+    Sound.unlock(); Sound.tap(); openNamedModal('gameMenu');
   });
 }
-document.getElementById('btn-sound').addEventListener('click', () => {
-  Sound.enabled = !Sound.enabled;
-  state.soundEnabled = Sound.enabled;
-  if (Sound.enabled) {
+const elShopNameSign = document.getElementById('shop-name-sign');
+if (elShopNameSign) {
+  elShopNameSign.addEventListener('click', () => {
+    Sound.unlock(); Sound.tap(); openNamedModal('gameMenu');
+  });
+}
+const elBtnMusic = document.getElementById('btn-music');
+if (elBtnMusic) {
+  elBtnMusic.addEventListener('click', () => toggleMusicSetting());
+}
+const elMenuBtnMusic = document.getElementById('menu-btn-music');
+if (elMenuBtnMusic) {
+  elMenuBtnMusic.addEventListener('click', () => toggleMusicSetting());
+}
+document.getElementById('btn-sound').addEventListener('click', () => toggleSoundSetting());
+const elMenuBtnSound = document.getElementById('menu-btn-sound');
+if (elMenuBtnSound) {
+  elMenuBtnSound.addEventListener('click', () => toggleSoundSetting());
+}
+
+// Hauptmenü-Buttons verbinden
+if (elMenuBtnContinue) {
+  elMenuBtnContinue.addEventListener('click', () => {
     Sound.unlock();
     Sound.tap();
-  } else {
-    Sound.stopAllSfx();
-  }
-  updateHud();
-  saveState(true);
-});
+    setMenuView('saves');
+  });
+}
+if (elMenuBtnNew) {
+  elMenuBtnNew.addEventListener('click', () => {
+    Sound.unlock();
+    Sound.tap();
+    setMenuView('new');
+  });
+}
+if (elMenuNewBack) {
+  elMenuNewBack.addEventListener('click', () => {
+    Sound.tap();
+    setMenuView('home');
+  });
+}
+if (elMenuNewCancel) {
+  elMenuNewCancel.addEventListener('click', () => {
+    Sound.tap();
+    setMenuView('home');
+  });
+}
+if (elMenuNewDice) {
+  elMenuNewDice.addEventListener('click', () => {
+    Sound.tap();
+    if (elMenuNewInput) {
+      elMenuNewInput.value = pickNextShopNameSuggestion(elMenuNewInput.value);
+      updateNewGameNameUI();
+      elMenuNewInput.focus();
+    }
+  });
+}
+if (elMenuNewInput) {
+  elMenuNewInput.addEventListener('input', updateNewGameNameUI);
+  elMenuNewInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (elMenuNewStart && !elMenuNewStart.disabled) elMenuNewStart.click();
+    }
+  });
+}
+if (elMenuNewStart) {
+  elMenuNewStart.addEventListener('click', () => {
+    Sound.unlock();
+    const rawName = elMenuNewInput ? elMenuNewInput.value : '';
+    const trimmed = rawName.replace(/\s+/g, ' ').trim().slice(0, SHOP_NAME_MAX_LEN);
+    if (!trimmed) {
+      if (elMenuNewError) elMenuNewError.classList.remove('hidden');
+      Sound.error();
+      if (elMenuNewInput) elMenuNewInput.focus();
+      return;
+    }
+    Sound.complete();
+    createNewSaveSlot(trimmed);
+  });
+}
+if (elMenuSavesBack) {
+  elMenuSavesBack.addEventListener('click', () => {
+    Sound.tap();
+    setMenuView('home');
+  });
+}
+if (elMenuSavesNew) {
+  elMenuSavesNew.addEventListener('click', () => {
+    Sound.tap();
+    setMenuView('new');
+  });
+}
 
 // Autoplay-Sperre von Browsern: Musik & Audio-Kontext nach der ersten Berührung starten
 function handleUserAudioGesture(e) {
-  const onMusicBtn = Boolean(e && e.target && e.target.closest && e.target.closest('#btn-music'));
+  const onMusicBtn = Boolean(e && e.target && e.target.closest && e.target.closest('[data-music-toggle]'));
   Sound.unlock(onMusicBtn);
+  setTimeout(syncAudioButtonsUI, 80);
 }
 document.addEventListener('pointerdown', handleUserAudioGesture, { passive: true });
 document.addEventListener('touchstart', handleUserAudioGesture, { passive: true });
 document.addEventListener('click', handleUserAudioGesture, { passive: true });
 document.addEventListener('keydown', handleUserAudioGesture, { passive: true });
-document.addEventListener('visibilitychange', () => Sound.handleVisibilityChange());
+document.addEventListener('visibilitychange', () => {
+  Sound.handleVisibilityChange();
+  if (document.hidden && appMode === 'playing' && activeSaveId) {
+    saveState(true);
+  }
+});
+window.addEventListener('beforeunload', () => {
+  if (appMode === 'playing' && activeSaveId) saveState(true);
+});
+window.addEventListener('pagehide', () => {
+  if (appMode === 'playing' && activeSaveId) saveState(true);
+});
 
 // Live-Leiste «Unterwegs» & «Auslieferung»
 if (elBtnTransitIncoming) {
@@ -8459,7 +9289,13 @@ elBackdrop.addEventListener('click', (e) => {
 });
 
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && openModal) closeModal();
+  if (e.key === 'Escape') {
+    if (openModal) {
+      closeModal();
+    } else if (appMode === 'menu' && menuView !== 'home' && !menuRenamingId && !menuDeletingId) {
+      setMenuView('home');
+    }
+  }
 });
 window.addEventListener('resize', resizeCanvas);
 
@@ -8469,48 +9305,56 @@ window.addEventListener('resize', resizeCanvas);
 let lastFrame = performance.now();
 let elapsedTime = 0;
 let liveUiAccum = 0;
+let autoSaveAccum = 0;
 
 function tick(now) {
   const dt = Math.min(0.1, (now - lastFrame) / 1000);
   lastFrame = now;
   elapsedTime += dt;
 
-  updateCamera(dt);
   Sound.update(dt);
-  updateWorkshopTransition(dt);
-  updateIncomingDeliveries(dt);
-  updateOutgoingDeliveries(dt);
-  updateWorkers(dt);
-  updateStations(dt);
-  updateTrucks(dt);
-  updateParticles(dt);
-  render(elapsedTime);
 
-  liveUiAccum += dt;
-  if (liveUiAccum >= 0.25) {
-    liveUiAccum = 0;
-    if ((state.incomingDeliveries && state.incomingDeliveries.length > 0) ||
-        (state.outgoingDeliveries && state.outgoingDeliveries.length > 0)) {
-      updateLiveTransitDom();
+  if (appMode === 'playing') {
+    updateCamera(dt);
+    updateWorkshopTransition(dt);
+    updateIncomingDeliveries(dt);
+    updateOutgoingDeliveries(dt);
+    updateWorkers(dt);
+    updateStations(dt);
+    updateTrucks(dt);
+    updateParticles(dt);
+    render(elapsedTime);
+
+    liveUiAccum += dt;
+    if (liveUiAccum >= 0.25) {
+      liveUiAccum = 0;
+      if ((state.incomingDeliveries && state.incomingDeliveries.length > 0) ||
+          (state.outgoingDeliveries && state.outgoingDeliveries.length > 0)) {
+        updateLiveTransitDom();
+      }
     }
-  }
 
-  const hasActiveTimers =
-    Object.values(state.stationJobs).some(Boolean) ||
-    (state.incomingDeliveries && state.incomingDeliveries.length > 0) ||
-    (state.outgoingDeliveries && state.outgoingDeliveries.length > 0);
-  if (hasActiveTimers) {
-    saveState(false);
+    autoSaveAccum += dt;
+    const hasActiveTimers =
+      Object.values(state.stationJobs).some(Boolean) ||
+      (state.incomingDeliveries && state.incomingDeliveries.length > 0) ||
+      (state.outgoingDeliveries && state.outgoingDeliveries.length > 0);
+    if (autoSaveAccum >= 5.0) {
+      autoSaveAccum = 0;
+      saveState(true);
+    } else if (hasActiveTimers) {
+      saveState(false);
+    }
   }
 
   requestAnimationFrame(tick);
 }
 
-// Start: Erst alle Bilder vorladen, dann Spielschleife starten
-syncWorkersWithState();
+// Start: Erst alle Bilder vorladen, dann Hauptmenü anzeigen und Schleife starten
+syncAudioButtonsUI();
 resizeCanvas();
-updateHud();
 preloadAssets(() => {
+  showMainMenu('home');
   lastFrame = performance.now();
   requestAnimationFrame(tick);
 });

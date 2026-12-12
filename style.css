@@ -643,7 +643,7 @@ html, body {
 /* --- Hinweis-Banner & Toasts --- */
 .hint-banner {
   position: absolute;
-  top: 84px;
+  top: 118px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 18;
@@ -2562,6 +2562,864 @@ html, body {
   box-shadow: 0 1px 0 var(--amber-edge);
 }
 
+/* ==========================================================================
+   v0.9 – HAUPTMENÜ, MEHRERE SPIELSTÄNDE, HOLZSCHILD & SPIELMENÜ
+   ========================================================================== */
+#game-shell.in-menu #top-hud,
+#game-shell.in-menu #shop-name-sign,
+#game-shell.in-menu #transit-bar,
+#game-shell.in-menu #hint-banner,
+#game-shell.in-menu #bottom-bar {
+  display: none !important;
+}
+
+/* Holzschild mit Schreinerei-Name oben im Spiel */
+.shop-name-sign {
+  position: absolute;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 19;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 18px 6px;
+  max-width: min(420px, calc(100vw - 260px));
+  border-radius: 0 0 15px 15px;
+  border: 3px solid var(--wood-dark);
+  border-top: 2px solid #3c1e09;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 224, 175, 0.06) 0px,
+      rgba(255, 224, 175, 0.06) 16px,
+      rgba(42, 18, 4, 0.07) 16px,
+      rgba(42, 18, 4, 0.07) 32px
+    ),
+    linear-gradient(180deg, #9d602c 0%, #76421a 60%, #5c3111 100%);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 226, 178, 0.42),
+    inset 0 -2px 0 rgba(36, 16, 4, 0.5),
+    0 5px 12px rgba(28, 13, 3, 0.36);
+  color: #fff6df;
+  font-family: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.shop-name-sign:active {
+  transform: translateX(-50%) scale(0.97);
+}
+
+.shop-sign-pin {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffe69a 0%, #c48828 65%, #5c350a 100%);
+  border: 1px solid #3a1f07;
+  flex-shrink: 0;
+}
+
+.shop-sign-text {
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.2px;
+  text-shadow: 0 2px 0 rgba(40, 17, 4, 0.72);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.icon-btn-menu {
+  background: linear-gradient(180deg, #c98643 0%, #8f5320 100%);
+}
+
+/* Hauptmenü-Vollbild */
+.main-menu {
+  position: absolute;
+  inset: 0;
+  z-index: 55;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 18px 16px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  touch-action: manipulation;
+}
+
+.menu-bg {
+  position: fixed;
+  inset: 0;
+  background-image: url('assets/bg_werkstatt.jpg');
+  background-size: cover;
+  background-position: center;
+  filter: blur(5px) brightness(0.66) saturate(1.06);
+  transform: scale(1.06);
+  pointer-events: none;
+}
+
+.menu-vignette {
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(255, 224, 165, 0.12) 0%, rgba(36, 17, 5, 0.56) 100%);
+  pointer-events: none;
+}
+
+.menu-audio-bar {
+  position: fixed;
+  top: 14px;
+  right: 16px;
+  z-index: 58;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.menu-icon-btn {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  padding: 8px;
+}
+
+.menu-content {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 920px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  margin: auto 0;
+}
+
+/* Holzschild-Titel & wippende Schreiner-Figuren */
+.menu-hero {
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 14px;
+  padding-top: 6px;
+}
+
+.menu-chars {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.menu-char {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.menu-char img {
+  display: block;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 10px rgba(24, 11, 2, 0.45));
+  transform-origin: bottom center;
+  animation: menuCharBob 2.4s ease-in-out infinite;
+}
+
+.menu-char-shadow {
+  width: 68%;
+  height: 12px;
+  margin-top: -8px;
+  border-radius: 50%;
+  background: rgba(24, 10, 2, 0.36);
+  filter: blur(2px);
+}
+
+.char-lehrling img {
+  height: 112px;
+  animation-duration: 2.15s;
+  animation-delay: -0.4s;
+}
+
+.char-schreiner img {
+  height: 132px;
+  animation-duration: 2.5s;
+  animation-delay: -1.1s;
+}
+
+.char-meister img {
+  height: 138px;
+  animation-duration: 2.7s;
+  animation-delay: -0.7s;
+}
+
+@keyframes menuCharBob {
+  0%, 100% {
+    transform: translateY(0px) rotate(-1.6deg);
+  }
+  50% {
+    transform: translateY(-9px) rotate(1.6deg);
+  }
+}
+
+.menu-wood-sign {
+  position: relative;
+  flex: 0 1 430px;
+  min-width: 260px;
+  padding: 12px 14px;
+  border-radius: 24px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 224, 175, 0.06) 0px,
+      rgba(255, 224, 175, 0.06) 22px,
+      rgba(45, 20, 5, 0.08) 22px,
+      rgba(45, 20, 5, 0.08) 44px
+    ),
+    linear-gradient(180deg, #b8763b 0%, #864d20 55%, #653714 100%);
+  border: 5px solid #3f200a;
+  box-shadow:
+    inset 0 3px 0 rgba(255, 232, 186, 0.52),
+    inset 0 -5px 0 rgba(45, 19, 4, 0.55),
+    0 16px 34px rgba(18, 8, 2, 0.58);
+}
+
+.menu-sign-inner {
+  padding: 14px 24px 16px;
+  border-radius: 16px;
+  border: 2.5px solid rgba(255, 224, 170, 0.34);
+  background: linear-gradient(180deg, rgba(84, 42, 14, 0.32) 0%, rgba(56, 27, 8, 0.42) 100%);
+  text-align: center;
+}
+
+.menu-sign-title {
+  margin: 0;
+  font-size: 56px;
+  line-height: 1.02;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: #fff6dc;
+  text-shadow:
+    0 4px 0 #4a2308,
+    0 7px 14px rgba(24, 10, 2, 0.55);
+}
+
+.menu-sign-sub {
+  margin: 6px 0 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: #ffe2a8;
+  text-shadow: 0 2px 0 rgba(45, 20, 5, 0.72);
+}
+
+.sign-nail {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffebb0 0%, #c28629 62%, #5e370a 100%);
+  border: 2px solid #3a1e08;
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.4);
+}
+
+.nail-tl { top: 10px; left: 10px; }
+.nail-tr { top: 10px; right: 10px; }
+.nail-bl { bottom: 10px; left: 10px; }
+.nail-br { bottom: 10px; right: 10px; }
+
+/* Hauptmenü Start-Buttons */
+.menu-home-panel {
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.menu-home-buttons {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.menu-big-btn {
+  width: 100%;
+  min-height: 76px;
+  padding: 12px 22px;
+  border-radius: 18px;
+  border: 3.5px solid var(--wood-dark);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.1s ease, filter 0.15s ease;
+}
+
+.menu-big-btn:active:not(:disabled) {
+  transform: translateY(3px);
+}
+
+.menu-big-btn:disabled {
+  filter: grayscale(0.6) brightness(0.84);
+  cursor: not-allowed;
+  opacity: 0.82;
+}
+
+.menu-big-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.22);
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  flex-shrink: 0;
+}
+
+.menu-big-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.menu-big-text strong {
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1.1;
+}
+
+.menu-big-text small {
+  font-size: 14px;
+  font-weight: 800;
+  opacity: 0.94;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.menu-tip-pill {
+  margin: 2px 0 0;
+  padding: 6px 15px;
+  border-radius: 99px;
+  background: rgba(58, 29, 9, 0.72);
+  border: 2px solid rgba(255, 224, 170, 0.38);
+  color: #ffefca;
+  font-size: 13.5px;
+  font-weight: 800;
+  text-align: center;
+}
+
+/* Menü-Karten (Neues Spiel & Spielstände) */
+.menu-card {
+  width: 100%;
+  max-width: 680px;
+  max-height: min(500px, calc(100vh - 220px));
+}
+
+.menu-saves-card {
+  max-width: 780px;
+}
+
+.menu-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 8px 10px;
+  color: #fff6e2;
+}
+
+.menu-card-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 900;
+  text-shadow: 0 2px 0 rgba(45, 20, 5, 0.6);
+}
+
+.menu-card-sub {
+  margin: 2px 0 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffdfac;
+}
+
+.menu-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.menu-back-btn,
+.menu-small-amber-btn {
+  min-height: 46px;
+  padding: 8px 15px;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 900;
+  cursor: pointer;
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+
+.menu-back-btn {
+  border: 2.5px solid #4e2a10;
+  background: linear-gradient(180deg, #fff5dc 0%, #e7cc98 100%);
+  color: #4b270b;
+  box-shadow: 0 3px 0 #4e2a10;
+}
+
+.menu-small-amber-btn {
+  border: 2.5px solid var(--amber-edge);
+  background: linear-gradient(180deg, var(--amber-top) 0%, var(--amber-bot) 100%);
+  color: #462200;
+  box-shadow: inset 0 2px 0 rgba(255, 245, 195, 0.55), 0 3px 0 var(--amber-edge);
+}
+
+.menu-back-btn:active,
+.menu-small-amber-btn:active {
+  transform: translateY(2px);
+}
+
+.menu-card-body {
+  background: linear-gradient(180deg, var(--parchment) 0%, var(--parchment-deep) 100%);
+  border: 3px solid var(--wood-dark);
+  border-radius: 16px;
+  padding: 14px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Neues Spiel Formular */
+.menu-form-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.menu-field-label {
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--wood-dark);
+}
+
+.menu-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.menu-name-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 54px;
+  padding: 10px 14px;
+  border-radius: 13px;
+  border: 3px solid #9e6e35;
+  background: #ffffff;
+  color: var(--text-dark);
+  font-family: inherit;
+  font-size: 19px;
+  font-weight: 800;
+  outline: none;
+}
+
+.menu-name-input:focus {
+  border-color: #2f8a22;
+  box-shadow: 0 0 0 3px rgba(47, 138, 34, 0.22);
+}
+
+.menu-dice-btn {
+  width: 54px;
+  height: 54px;
+  border-radius: 13px;
+  border: 2.5px solid #9d7544;
+  background: linear-gradient(180deg, #fff6dd 0%, #edd49f 100%);
+  font-size: 24px;
+  cursor: pointer;
+  flex-shrink: 0;
+  touch-action: manipulation;
+  box-shadow: 0 3px 0 rgba(126, 73, 32, 0.3);
+}
+
+.menu-dice-btn:active {
+  transform: translateY(2px);
+}
+
+.menu-preview-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #fffaf0;
+  border: 2px solid #cfa56a;
+}
+
+.menu-preview-thumb {
+  width: 96px;
+  height: 56px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 2px solid #7e4920;
+  flex-shrink: 0;
+}
+
+.menu-preview-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.menu-preview-info strong {
+  font-size: 15px;
+  font-weight: 900;
+  color: var(--wood-dark);
+}
+
+.menu-preview-info span {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-soft);
+}
+
+.menu-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.menu-form-actions .modal-btn {
+  min-height: 56px;
+  font-size: 17px;
+  padding: 10px 20px;
+}
+
+/* Spielstände-Karten */
+.menu-saves-list {
+  gap: 10px;
+}
+
+.save-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fffdf5 0%, #f5e6c5 100%);
+  border: 2.5px solid #b88948;
+  box-shadow: 0 3px 0 rgba(110, 62, 22, 0.2);
+  transition: transform 0.12s ease, border-color 0.15s ease;
+}
+
+.save-card:hover {
+  border-color: #7e4920;
+}
+
+.save-card-main-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.save-card-load-area {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 2px;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.save-card-load-area:active {
+  transform: scale(0.985);
+}
+
+.save-thumb-wrap {
+  position: relative;
+  width: 112px;
+  height: 68px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 2.5px solid #6b3c18;
+  flex-shrink: 0;
+  background: #d7b98b;
+}
+
+.save-thumb-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.save-ws-badge {
+  position: absolute;
+  left: 5px;
+  bottom: 5px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: rgba(54, 26, 7, 0.86);
+  border: 1.5px solid rgba(255, 226, 174, 0.65);
+  color: #fff6dc;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.save-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.save-name-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.save-name {
+  font-size: 19px;
+  font-weight: 900;
+  color: var(--wood-dark);
+  line-height: 1.15;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.save-stats-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.save-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: #f2e1be;
+  border: 1.5px solid #c59b60;
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #512c0d;
+}
+
+.save-chip.money {
+  background: #fff0bd;
+  border-color: #d2981d;
+  color: #5c3300;
+}
+
+.save-chip.level {
+  background: #e3f7d4;
+  border-color: #549e38;
+  color: #1f5512;
+}
+
+.save-last-played {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-soft);
+}
+
+.save-card-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.save-tool-btn {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  border: 2px solid #9d7544;
+  background: linear-gradient(180deg, #fff8e4 0%, #ecd4a2 100%);
+  font-size: 19px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+  box-shadow: 0 2px 0 rgba(110, 62, 22, 0.25);
+}
+
+.save-tool-btn.danger {
+  border-color: #b13d2e;
+  background: linear-gradient(180deg, #ffe7e2 0%, #f7c2b7 100%);
+}
+
+.save-tool-btn:active {
+  transform: scale(0.94);
+}
+
+.save-inline-box {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fff9ea;
+  border: 2px dashed #b8843f;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.save-inline-box.delete-confirm {
+  background: #ffece8;
+  border-color: #c8402e;
+}
+
+.save-confirm-text {
+  font-size: 14px;
+  font-weight: 900;
+  color: #7c1c10;
+}
+
+.save-confirm-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.save-confirm-actions .modal-btn {
+  min-height: 44px;
+  padding: 6px 14px;
+  font-size: 14px;
+}
+
+.save-empty-box {
+  padding: 24px 16px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-soft);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+/* In-Game Spielmenü («☰») */
+.game-menu-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #fffaf0;
+  border: 2px solid #cfa56a;
+}
+
+.game-menu-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.game-menu-btn {
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 18px;
+  border-radius: 14px;
+  font-size: 18px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.game-menu-audio-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.game-menu-toggle-btn {
+  min-height: 58px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 2.5px solid #8c5a28;
+  background: linear-gradient(180deg, #fff9e8 0%, #eed7a8 100%);
+  color: var(--wood-dark);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 3px 0 rgba(94, 52, 16, 0.26);
+}
+
+.game-menu-toggle-btn.is-on {
+  border-color: #2f7d22;
+  background: linear-gradient(180deg, #eeffe4 0%, #d0f2bb 100%);
+  color: #1c4e12;
+}
+
+.game-menu-toggle-btn:active {
+  transform: translateY(2px);
+}
+
+.toggle-pill {
+  padding: 3px 9px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 900;
+  background: rgba(65, 34, 10, 0.14);
+}
+
+.game-menu-toggle-btn.is-on .toggle-pill {
+  background: #3aa12a;
+  color: #ffffff;
+}
+
+.game-menu-saved-badge {
+  text-align: center;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #dff8cf;
+  border: 2px solid #44962f;
+  color: #1c4f11;
+  font-size: 15px;
+  font-weight: 900;
+  animation: popModal 0.16s ease-out;
+}
+
 /* Responsive Anpassung für kleinere Tablets & Bildschirme */
 @media (max-width: 1020px) {
   #top-hud {
@@ -2574,11 +3432,15 @@ html, body {
     width: 100%;
     justify-content: flex-start;
   }
+  .shop-name-sign {
+    top: 128px;
+    max-width: min(320px, calc(100vw - 24px));
+  }
   .transit-bar {
-    top: 134px;
+    top: 168px;
   }
   .hint-banner {
-    top: 134px;
+    top: 168px;
   }
   .action-btn {
     min-width: 148px;
@@ -2589,7 +3451,43 @@ html, body {
   }
 }
 
+@media (max-width: 780px) {
+  .menu-hero {
+    gap: 8px;
+  }
+  .char-lehrling img { height: 84px; }
+  .char-schreiner img { height: 98px; }
+  .char-meister img { height: 104px; }
+  .menu-sign-title {
+    font-size: 40px;
+  }
+  .menu-sign-sub {
+    font-size: 14px;
+  }
+  .menu-wood-sign {
+    min-width: 210px;
+  }
+  .save-card-main-row {
+    flex-wrap: wrap;
+  }
+  .save-card-tools {
+    flex-direction: row;
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
 @media (max-width: 680px) {
+  .menu-chars {
+    display: none;
+  }
+  .game-menu-audio-grid {
+    grid-template-columns: 1fr;
+  }
+  .save-thumb-wrap {
+    width: 86px;
+    height: 54px;
+  }
   .workshop-card-top {
     flex-direction: column;
   }
@@ -2618,4 +3516,15 @@ html, body {
   .btn-label small {
     font-size: 11px;
   }
+}
+
+@media (max-height: 620px) {
+  .char-lehrling img { height: 78px; }
+  .char-schreiner img { height: 92px; }
+  .char-meister img { height: 96px; }
+  .menu-sign-title { font-size: 38px; }
+  .menu-sign-inner { padding: 8px 18px 10px; }
+  .menu-big-btn { min-height: 62px; padding: 8px 18px; }
+  .menu-big-text strong { font-size: 20px; }
+  .menu-card { max-height: calc(100vh - 156px); }
 }
