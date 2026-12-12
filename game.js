@@ -183,7 +183,7 @@ const WORKSHOPS = [
     bgKey: 'bg_werkstatt',
     cost: 0,
     reqLevel: 1,
-    maxWorkers: 1,
+    maxWorkers: 2,
     speedBonusPct: 0,
     unlocksWood: 'fichte'
   },
@@ -194,7 +194,7 @@ const WORKSHOPS = [
     bgKey: 'bg_werkstatt_2',
     cost: 2500,
     reqLevel: 3,
-    maxWorkers: 3,
+    maxWorkers: 4,
     speedBonusPct: 10,
     unlocksWood: 'eiche'
   },
@@ -205,7 +205,7 @@ const WORKSHOPS = [
     bgKey: 'bg_werkstatt_3',
     cost: 9000,
     reqLevel: 6,
-    maxWorkers: 5,
+    maxWorkers: 6,
     speedBonusPct: 20,
     unlocksWood: 'nuss'
   }
