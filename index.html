@@ -481,7 +481,7 @@
   </div>
 
   <script src="game.js?v=12"></script>
-  <script src="cloudsync.js?v=1"></script>
+  <script src="cloudsync.js?v=2"></script>
   <script>
   (function(){
     var d=document, de=d.documentElement;
@@ -489,7 +489,7 @@
     function enter(){var f=de.requestFullscreen||de.webkitRequestFullscreen; if(f&&!isFs()){try{var p=f.call(de,{navigationUI:'hide'}); if(p&&p.catch)p.catch(function(){});}catch(e){}}}
     function exit(){var f=d.exitFullscreen||d.webkitExitFullscreen; if(f&&isFs()) f.call(d);}
     var auto=localStorage.getItem('holzwerk_fullscreen')!=='0';
-    function firstTap(){ if(auto) enter(); }
+    function firstTap(e){ if(e&&e.target&&e.target.closest&&e.target.closest('#menu-btn-cloud,#btn-cloud,#btn-fullscreen')) return; if(auto) enter(); }
     d.addEventListener('pointerup',firstTap,{capture:true});
     var b=d.getElementById('btn-fullscreen');
     if(b) b.addEventListener('click',function(e){e.stopPropagation(); if(isFs()){auto=false;localStorage.setItem('holzwerk_fullscreen','0');exit();} else {auto=true;localStorage.setItem('holzwerk_fullscreen','1');enter();}});

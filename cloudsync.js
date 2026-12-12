@@ -189,7 +189,7 @@
       });
     }).catch(function (e) {
       if (String(e.message) === '401') { token = null; }
-      if (String(e.message) !== 'no-token') { setStatus('Fehler – nochmals tippen', 'err'); if (interactive) toast('Google Drive: ' + e.message, 'warn'); }
+      if (String(e.message) !== 'no-token') { setStatus('Fehler: ' + String(e.message).slice(0, 40), 'err'); if (interactive) toast('Google Drive: ' + e.message, 'warn'); }
       else setStatus('Tippen zum Verbinden', '');
     }).then(function () { busy = false; });
   }
