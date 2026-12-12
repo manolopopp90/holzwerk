@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Holzwerk – Schreinerspiel (v0.11 – Lasergravur, 3D-Drucker, CAD & Pläne)
+   Holzwerk – Schreinerspiel (v0.12 – Keine Beschriftung, Maschinen verschieben)
    Reines HTML5 + Canvas 2D, offline, Touch-first, isometrische Werkstatt
    ========================================================================== */
 
@@ -26,6 +26,10 @@ const LEGACY_STORAGE_KEY = 'holzwerk_spielstand_v1';
 const SAVES_INDEX_KEY = 'holzwerk_saves';
 const SAVE_KEY_PREFIX = 'holzwerk_save_';
 const SOUND_STORAGE_KEY = 'holzwerk_sound_enabled_v1';
+const V12_MOVE_TIP_KEY = 'holzwerk_v12_move_tip_v1';
+const STATION_HOLD_MS = 600; // 0,6 s gedrückt halten -> Verschiebe-Modus
+const STATION_MIN_RX = 100;  // Mindestabstand horizontal (isometrische Ellipse)
+const STATION_MIN_RY = 56;   // Mindestabstand vertikal (isometrische Ellipse)
 const SHOP_NAME_MAX_LEN = 24;
 const DEFAULT_SHOP_NAME = 'Schreinerei Holzwurm';
 const SHOP_NAME_SUGGESTIONS = [
@@ -1004,6 +1008,26 @@ const WORKSHOP_LAYOUTS = {
       [1344, 540],
       [1344, 756],
       [0, 756]
+    ],
+    // Erlaubter Werkstattboden (innen, frei von Wänden, Regalen, Ofen)
+    floorPoly: [
+      [212, 522],
+      [465, 422],
+      [638, 358],
+      [730, 350],
+      [1162, 482],
+      [1162, 512],
+      [650, 700],
+      [208, 540]
+    ],
+    // Sperrzone: Toröffnung & Fahrspuren von Lieferwagen und Lastwagen
+    forbiddenPoly: [
+      [718, 335],
+      [1175, 335],
+      [1175, 456],
+      [955, 526],
+      [825, 518],
+      [715, 428]
     ]
   },
   2: {
@@ -1048,6 +1072,24 @@ const WORKSHOP_LAYOUTS = {
       [1344, 540],
       [1344, 756],
       [0, 756]
+    ],
+    // Erlaubter Werkstattboden Stufe 2
+    floorPoly: [
+      [175, 506],
+      [680, 315],
+      [1185, 484],
+      [1185, 502],
+      [645, 710],
+      [170, 528]
+    ],
+    // Sperrzone: Tor & Fahrspuren Stufe 2
+    forbiddenPoly: [
+      [725, 310],
+      [1200, 310],
+      [1200, 456],
+      [965, 508],
+      [842, 502],
+      [732, 425]
     ]
   },
   3: {
@@ -1093,6 +1135,27 @@ const WORKSHOP_LAYOUTS = {
       [1344, 520],
       [1344, 756],
       [0, 756]
+    ],
+    // Erlaubter Hallenboden Stufe 3 (spart Glas-Büro, Treppe & Wände aus)
+    floorPoly: [
+      [155, 506],
+      [490, 380],
+      [565, 396],
+      [650, 396],
+      [775, 346],
+      [1208, 478],
+      [1208, 500],
+      [648, 718],
+      [150, 528]
+    ],
+    // Sperrzone: Tor & Fahrspuren Stufe 3
+    forbiddenPoly: [
+      [755, 330],
+      [1225, 330],
+      [1225, 456],
+      [985, 502],
+      [862, 502],
+      [765, 428]
     ]
   }
 };
@@ -1112,26 +1175,233 @@ function smoothstep01(t) {
   return c * c * (3 - 2 * c);
 }
 
+function pointInPoly(x, y, poly) {
+  if (!Array.isArray(poly) || poly.length < 3) return true;
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i][0];
+    const yi = poly[i][1];
+    const xj = poly[j][0];
+    const yj = poly[j][1];
+    const intersect = ((yi > y) !== (yj > y)) &&
+      (x < ((xj - xi) * (y - yi)) / ((yj - yi) || 1e-9) + xi);
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+function isPointOnAllowedFloor(x, y, lvl = null) {
+  const layout = getCurrentLayout(lvl);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+  if (!pointInPoly(x, y, layout.floorPoly)) return false;
+  if (layout.forbiddenPoly && pointInPoly(x, y, layout.forbiddenPoly)) return false;
+  return true;
+}
+
+function computeWorkSpotForStation(defSt, x, y, lvl = null) {
+  const layout = getCurrentLayout(lvl);
+  const dx = defSt.workX - defSt.x;
+  const dy = defSt.workY - defSt.y;
+  const candidates = [
+    { x: x + dx, y: y + dy },
+    { x: x - dx, y: y + dy },
+    { x, y: y + 36 },
+    { x, y: y - 28 },
+    { x: x + (dx >= 0 ? -56 : 56), y }
+  ];
+  for (const c of candidates) {
+    if (pointInPoly(c.x, c.y, layout.floorPoly)) {
+      return { workX: Math.round(c.x), workY: Math.round(c.y) };
+    }
+  }
+  // Fallback: leicht Richtung Hallenmitte ziehen
+  const hub = layout.hub || { x: 646, y: 542 };
+  const toHubX = hub.x - x;
+  const toHubY = hub.y - y;
+  const d = Math.hypot(toHubX, toHubY) || 1;
+  const step = Math.min(64, d * 0.5);
+  return {
+    workX: Math.round(x + (toHubX / d) * step),
+    workY: Math.round(y + (toHubY / d) * step)
+  };
+}
+
 function getActiveStationIds(lvl) {
   return Object.keys(getCurrentLayout(lvl).stations);
 }
 
-function getStation(stationId) {
-  const curLayout = getCurrentLayout();
-  const target = curLayout.stations[stationId];
+function getCommittedStation(stationId, lvl = null) {
+  const level = lvl != null ? lvl : (state ? state.workshopLevel : 1);
+  const layout = getCurrentLayout(level);
+  const def = layout.stations[stationId];
+  if (!def) return null;
+  const customMap = state && state.stationPos && state.stationPos[level];
+  const custom = customMap && customMap[stationId];
+  if (custom && Number.isFinite(custom.x) && Number.isFinite(custom.y)) {
+    const ws = computeWorkSpotForStation(def, custom.x, custom.y, level);
+    return {
+      ...def,
+      x: custom.x,
+      y: custom.y,
+      workX: ws.workX,
+      workY: ws.workY
+    };
+  }
+  return def;
+}
+
+function getStation(stationId, opts = null) {
+  const level = state ? state.workshopLevel : 1;
+  const target = getCommittedStation(stationId, level);
   if (!target) return null;
-  if (!workshopTransition) return target;
-  const fromLayout = getCurrentLayout(workshopTransition.fromLevel);
-  const src = fromLayout.stations[stationId];
-  if (!src) return target;
-  const blend = smoothstep01((workshopTransition.elapsed - 0.15) / 0.85);
-  return {
-    ...target,
-    x: src.x + (target.x - src.x) * blend,
-    y: src.y + (target.y - src.y) * blend,
-    workX: src.workX + (target.workX - src.workX) * blend,
-    workY: src.workY + (target.workY - src.workY) * blend
+  if (workshopTransition) {
+    const src = getCommittedStation(stationId, workshopTransition.fromLevel);
+    if (!src) return target;
+    const blend = smoothstep01((workshopTransition.elapsed - 0.15) / 0.85);
+    return {
+      ...target,
+      x: src.x + (target.x - src.x) * blend,
+      y: src.y + (target.y - src.y) * blend,
+      workX: src.workX + (target.workX - src.workX) * blend,
+      workY: src.workY + (target.workY - src.workY) * blend
+    };
+  }
+  if (!(opts && opts.ignoreDrag) && typeof stationDrag !== 'undefined' && stationDrag) {
+    if (stationDrag.active && stationDrag.stationId === stationId) {
+      const def = getCurrentLayout(level).stations[stationId] || target;
+      const ws = computeWorkSpotForStation(def, stationDrag.curX, stationDrag.curY, level);
+      return {
+        ...target,
+        x: stationDrag.curX,
+        y: stationDrag.curY,
+        workX: ws.workX,
+        workY: ws.workY
+      };
+    }
+    if (stationDrag.snapBack && stationDrag.snapBack.stationId === stationId) {
+      const sb = stationDrag.snapBack;
+      const t = Math.min(1, sb.elapsed / Math.max(0.01, sb.duration));
+      const ease = 1 - Math.pow(1 - t, 3);
+      const sx = sb.fromX + (sb.toX - sb.fromX) * ease;
+      const sy = sb.fromY + (sb.toY - sb.fromY) * ease;
+      const def = getCurrentLayout(level).stations[stationId] || target;
+      const ws = computeWorkSpotForStation(def, sx, sy, level);
+      return {
+        ...target,
+        x: sx,
+        y: sy,
+        workX: ws.workX,
+        workY: ws.workY
+      };
+    }
+  }
+  return target;
+}
+
+function isValidStationPosition(stationId, x, y, lvl = null) {
+  const level = lvl != null ? lvl : (state ? state.workshopLevel : 1);
+  if (!isPointOnAllowedFloor(x, y, level)) return false;
+
+  for (const otherId of getActiveStationIds(level)) {
+    if (otherId === stationId) continue;
+    if (!isStationBuilt(otherId)) continue;
+    const other = getCommittedStation(otherId, level);
+    if (!other) continue;
+    const isoDist = Math.hypot((x - other.x) / STATION_MIN_RX, (y - other.y) / STATION_MIN_RY);
+    if (isoDist < 1) return false;
+  }
+  return true;
+}
+
+function setCustomStationPos(lvl, stationId, x, y) {
+  if (!state) return;
+  if (!state.stationPos || typeof state.stationPos !== 'object') {
+    state.stationPos = { 1: {}, 2: {}, 3: {} };
+  }
+  if (!state.stationPos[lvl] || typeof state.stationPos[lvl] !== 'object') {
+    state.stationPos[lvl] = {};
+  }
+  state.stationPos[lvl][stationId] = {
+    x: Math.round(x),
+    y: Math.round(y)
   };
+}
+
+function hasCustomStationPositions(lvl = null) {
+  const level = lvl != null ? lvl : (state ? state.workshopLevel : 1);
+  const map = state && state.stationPos && state.stationPos[level];
+  return Boolean(map && Object.keys(map).length > 0);
+}
+
+function ensureStationClearOfOthers(stationId) {
+  if (!state) return;
+  const level = state.workshopLevel;
+  const cur = getCommittedStation(stationId, level);
+  if (!cur) return;
+  if (isValidStationPosition(stationId, cur.x, cur.y, level)) return;
+
+  // Spiralsuche um die Standardposition, falls ein verschobenes Gerät dort steht
+  for (let r = 24; r <= 340; r += 24) {
+    const steps = Math.max(12, Math.round((2 * Math.PI * r) / 28));
+    for (let i = 0; i < steps; i++) {
+      const ang = (i / steps) * Math.PI * 2;
+      const cx = cur.x + Math.cos(ang) * r;
+      const cy = cur.y + Math.sin(ang) * r * 0.62;
+      if (isValidStationPosition(stationId, cx, cy, level)) {
+        setCustomStationPos(level, stationId, cx, cy);
+        return;
+      }
+    }
+  }
+}
+
+function relocateWorkersForStation(stationId) {
+  const st = getStation(stationId, { ignoreDrag: true });
+  if (!st) return;
+  for (const w of workers) {
+    if (w.inVan || w.assignedStation !== stationId) continue;
+    if (w.state === 'walking') {
+      w.path = buildPathTo(w.x, w.y, st.workX, st.workY);
+    }
+    // Falls w.state === 'working', läuft die Arbeit weiter und updateWorkers() lässt
+    // den Mitarbeiter sichtbar zur neuen workX/workY-Position herüberlaufen.
+  }
+}
+
+function resetStationPositions() {
+  if (!state) return;
+  const level = state.workshopLevel;
+  const prevPositions = {};
+  for (const id of getActiveStationIds(level)) {
+    if (!isStationBuilt(id)) continue;
+    const st = getCommittedStation(id, level);
+    if (st) prevPositions[id] = { x: st.x, y: st.y };
+  }
+
+  if (!state.stationPos || typeof state.stationPos !== 'object') {
+    state.stationPos = { 1: {}, 2: {}, 3: {} };
+  }
+  state.stationPos[level] = {};
+  if (typeof stationDrag !== 'undefined' && stationDrag) {
+    stationDrag.snapBack = null;
+  }
+
+  let movedAny = false;
+  for (const id of getActiveStationIds(level)) {
+    if (!isStationBuilt(id)) continue;
+    const next = getCommittedStation(id, level);
+    const prev = prevPositions[id];
+    if (next && prev && Math.hypot(next.x - prev.x, next.y - prev.y) > 2) {
+      movedAny = true;
+      spawnUpgradeDustBurst(next.x, next.y - 24, 8);
+    }
+    relocateWorkersForStation(id);
+  }
+
+  Sound.tap();
+  saveState(true);
+  showToast(movedAny ? 'Maschinen-Plätze zurückgesetzt ✓' : 'Alle Maschinen stehen bereits am Standardplatz.', 'good');
+  closeModal();
 }
 
 function getWorkshopSpeedMultiplier() {
@@ -1609,6 +1879,11 @@ function createInitialState(shopName = DEFAULT_SHOP_NAME) {
       panelSaw: false,
       paintBooth: false
     },
+    stationPos: {
+      1: {},
+      2: {},
+      3: {}
+    },
     workshopLevel: 1,
     team: [
       { id: 0, name: 'Sepp', type: 'jung', gender: 'm', isStarter: true }
@@ -1738,12 +2013,31 @@ function normalizeLoadedState(parsed, fallbackShopName = 'Meine Schreinerei') {
       panelSaw: Boolean(rawBuildings.panelSaw),
       paintBooth: Boolean(rawBuildings.paintBooth)
     },
+    stationPos: { 1: {}, 2: {}, 3: {} },
     stationJobs: { ...fresh.stationJobs, ...(parsed.stationJobs || {}) },
     incomingDeliveries: [],
     outgoingDeliveries: []
   };
 
   merged.workshopLevel = Math.max(1, Math.min(WORKSHOPS.length, Number(merged.workshopLevel) || 1));
+
+  // Migration benutzerdefinierter Stationspositionen pro Werkstattstufe (v0.12)
+  if (parsed.stationPos && typeof parsed.stationPos === 'object') {
+    for (const lvl of [1, 2, 3]) {
+      const rawLvlMap = parsed.stationPos[lvl] || parsed.stationPos[String(lvl)];
+      if (!rawLvlMap || typeof rawLvlMap !== 'object') continue;
+      const validIds = Object.keys(WORKSHOP_LAYOUTS[lvl].stations);
+      for (const stId of validIds) {
+        const pt = rawLvlMap[stId];
+        if (!pt || typeof pt !== 'object') continue;
+        const px = Number(pt.x);
+        const py = Number(pt.y);
+        if (Number.isFinite(px) && Number.isFinite(py) && isPointOnAllowedFloor(px, py, lvl)) {
+          merged.stationPos[lvl][stId] = { x: Math.round(px), y: Math.round(py) };
+        }
+      }
+    }
+  }
 
   // Migration Mitarbeiter (v0.1–v0.3 workerCount -> v0.4 team als Jungschreiner, Mann)
   const legacyMaleNames = ['Sepp', 'Reto', 'Beat', 'Lukas', 'Nico'];
@@ -2017,6 +2311,9 @@ function resetRuntimeEntities() {
   recentOrderFurnitureIds = [];
   lastBuiltFurniture = { id: 'hocker', wood: 'fichte', lacquered: false };
   hoveredStationId = null;
+  if (typeof cancelStationDrag === 'function') {
+    cancelStationDrag(false);
+  }
 }
 
 function loadSaveSlot(saveId) {
@@ -3475,6 +3772,7 @@ function buyBuilding(buildingId) {
 
   state.money -= b.cost;
   state.buildings[buildingId] = true;
+  ensureStationClearOfOthers(buildingId);
   addXp(65);
   Sound.upgrade();
 
@@ -4064,6 +4362,9 @@ function buyMachineUpgrade(stationId) {
 
   state.money -= next.cost;
   state.machines[stationId] = next.level;
+  if (isFirstBuild) {
+    ensureStationClearOfOthers(stationId);
+  }
   addXp(isFirstBuild ? 55 : 25);
   Sound.upgrade();
 
@@ -4320,9 +4621,12 @@ function upgradeWorkshop() {
     }
   }
 
-  // Eventuell laufende Stations-Upgrade-Animationen sauber abschliessen (keine alten Stufen-Reste)
+  // Eventuell laufende Stations-Upgrade-Animationen & Verschieben sauber abschliessen (keine alten Stufen-Reste)
   upgradeAnims = {};
   hoveredStationId = null;
+  if (typeof cancelStationDrag === 'function') {
+    cancelStationDrag(false);
+  }
 
   workshopTransition = {
     fromLevel,
@@ -4347,7 +4651,7 @@ function upgradeWorkshop() {
       w.x = newLayout.vanWorkSpot.x;
       w.y = newLayout.vanWorkSpot.y;
     } else if (w.assignedStation) {
-      const targetSt = newLayout.stations[w.assignedStation];
+      const targetSt = getStation(w.assignedStation, { ignoreDrag: true });
       if (targetSt) {
         if (w.state === 'walking') {
           w.path = buildPathTo(w.x, w.y, targetSt.workX, targetSt.workY);
@@ -4510,22 +4814,25 @@ function updateWorkers(dt) {
         } else if (w.state === 'walking' && w.assignedStation) {
           const job = state.stationJobs[w.assignedStation];
           if (job) {
-            const st = getStation(w.assignedStation);
+            const st = getStation(w.assignedStation, { ignoreDrag: true });
             w.state = 'working';
+            w.isRelocating = false;
             w.carryItem = null;
             // Blickrichtung zur Maschine hin ausrichten
-            w.facing = (st.x >= w.x) ? 1 : -1;
+            if (st) w.facing = (st.x >= w.x) ? 1 : -1;
             w.bubbleKey = null; // Sprechblase erscheint jetzt direkt über der Station
             w.bubbleWood = null;
             job.phase = (w.assignedStation === 'drying' || job.isAutoMachine) ? 'loading' : 'working';
           } else {
             w.state = 'idle';
+            w.isRelocating = false;
             w.assignedStation = null;
             w.bubbleKey = null;
             w.bubbleWood = null;
           }
         } else {
           w.state = 'idle';
+          w.isRelocating = false;
           w.idleTimer = 2.2 + Math.random() * 3.0;
         }
         continue;
@@ -4551,7 +4858,41 @@ function updateWorkers(dt) {
           spawnParticle('dust', w.x, w.y + 2);
         }
       }
+    } else if (w.state === 'working' && w.assignedStation) {
+      // Falls die Station verschoben wurde, läuft der Mitarbeiter zur neuen Arbeitsposition,
+      // während die laufende Arbeit ohne Unterbrechung weiterläuft (v0.12)
+      const st = getStation(w.assignedStation, { ignoreDrag: true });
+      if (st) {
+        const dx = st.workX - w.x;
+        const dy = st.workY - w.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 4) {
+          w.isRelocating = true;
+          const step = walkSpeed * dt;
+          if (Math.abs(dx) > 2) {
+            w.facing = dx >= 0 ? 1 : -1;
+          }
+          if (dist <= step) {
+            w.x = st.workX;
+            w.y = st.workY;
+            w.isRelocating = false;
+            w.facing = st.x >= w.x ? 1 : -1;
+          } else {
+            w.x += (dx / dist) * step;
+            w.y += (dy / dist) * step;
+            if (Math.random() < dt * 4.5) {
+              spawnParticle('dust', w.x, w.y + 2);
+            }
+          }
+        } else {
+          w.isRelocating = false;
+          w.facing = st.x >= w.x ? 1 : -1;
+        }
+      } else {
+        w.isRelocating = false;
+      }
     } else if (w.state === 'idle') {
+      w.isRelocating = false;
       w.bubbleKey = null;
       w.bubbleWood = null;
       w.idleTimer -= dt;
@@ -4610,10 +4951,9 @@ function updateWorkshopTransition(dt) {
 
   if (tr.elapsed >= tr.duration) {
     workshopTransition = null;
-    const finalLayout = getCurrentLayout();
     for (const w of workers) {
       if (w.state === 'working' && w.assignedStation) {
-        const st = finalLayout.stations[w.assignedStation];
+        const st = getStation(w.assignedStation, { ignoreDrag: true });
         if (st) {
           w.x = st.workX;
           w.y = st.workY;
@@ -5316,6 +5656,10 @@ function updateParticles(dt) {
 const canvas = document.getElementById('game-canvas');
 const ctx = canvas.getContext('2d');
 
+// Wiederverwendbarer Offscreen-Canvas für sauberes Rot-Einfärben beim Maschinen-Verschieben (v0.12)
+const tintCanvas = document.createElement('canvas');
+const tintCtx = tintCanvas.getContext('2d');
+
 const CAMERA_MIN_ZOOM = 0.6;
 const CAMERA_MAX_ZOOM = 2.5;
 const TAP_MOVE_THRESHOLD = 10; // Tap nur, wenn < 10 px bewegt
@@ -5559,8 +5903,102 @@ function drawBackground() {
 function drawFloorHighlights(time) {
   const guided = getGuidedStationId();
 
+  // Beim Verschieben einer Maschine: erlaubten Werkstattboden, Sperrzone & Ziel-Markierung sanft zeigen (v0.12)
+  if (typeof stationDrag !== 'undefined' && stationDrag.active && stationDrag.stationId) {
+    const layout = getCurrentLayout();
+    if (Array.isArray(layout.floorPoly) && layout.floorPoly.length >= 3) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(layout.floorPoly[0][0], layout.floorPoly[0][1]);
+      for (let i = 1; i < layout.floorPoly.length; i++) {
+        ctx.lineTo(layout.floorPoly[i][0], layout.floorPoly[i][1]);
+      }
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(115, 215, 95, 0.10)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(130, 225, 105, 0.55)';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([10, 7]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+    if (Array.isArray(layout.forbiddenPoly) && layout.forbiddenPoly.length >= 3) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(layout.forbiddenPoly[0][0], layout.forbiddenPoly[0][1]);
+      for (let i = 1; i < layout.forbiddenPoly.length; i++) {
+        ctx.lineTo(layout.forbiddenPoly[i][0], layout.forbiddenPoly[i][1]);
+      }
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(230, 62, 48, 0.14)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(235, 72, 58, 0.52)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 6]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    // Ursprungsplatz dezent gestrichelt markieren
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 244, 180, 0.65)';
+    ctx.lineWidth = 2.4;
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    ctx.ellipse(stationDrag.originX, stationDrag.originY + 4, 60, 24, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // Stellfläche unter der gezogenen Maschine (grün = erlaubt, rot = ungültig/Überlappung)
+    const isValid = stationDrag.valid;
+    ctx.save();
+    ctx.fillStyle = isValid ? 'rgba(94, 212, 76, 0.24)' : 'rgba(235, 52, 42, 0.30)';
+    ctx.strokeStyle = isValid ? 'rgba(118, 240, 96, 0.95)' : 'rgba(255, 78, 66, 0.98)';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.ellipse(stationDrag.curX, stationDrag.curY + 4, 72, 29, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  } else if (typeof stationDrag !== 'undefined' && stationDrag.pendingStationId) {
+    // Sanfter Lade-Ring beim Gedrückthalten (ab 140 ms bis 600 ms)
+    const heldMs = performance.now() - stationDrag.pendingStartTime;
+    if (heldMs > 140) {
+      const stHold = getStation(stationDrag.pendingStationId, { ignoreDrag: true });
+      if (stHold) {
+        const frac = Math.min(1, (heldMs - 140) / Math.max(100, STATION_HOLD_MS - 140));
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 244, 175, 0.38)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.ellipse(stHold.x, stHold.y + 4, 68, 28, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(255, 232, 92, 0.95)';
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.ellipse(
+          stHold.x,
+          stHold.y + 4,
+          68,
+          28,
+          0,
+          -Math.PI * 0.5,
+          -Math.PI * 0.5 + Math.PI * 2 * frac
+        );
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+
   for (const id of getActiveStationIds()) {
     if (!isStationBuilt(id)) continue;
+    if (typeof stationDrag !== 'undefined' && stationDrag.active && stationDrag.stationId === id) continue;
     const st = getStation(id);
     if (!st) continue;
     const isHovered = hoveredStationId === id;
@@ -5602,15 +6040,36 @@ function drawSpriteAnchored(spriteKey, x, y, opts = {}) {
   const rot = opts.rot || 0;
   const alpha = opts.alpha != null ? opts.alpha : 1;
   const offsetY = opts.offsetY || 0;
+  const shadowScale = opts.shadowScale != null ? opts.shadowScale : 1;
+  const shadowOffsetY = opts.shadowOffsetY != null ? opts.shadowOffsetY : 4;
 
   if (!opts.noShadow) {
     drawSoftShadow(
       x,
-      y + 4,
-      sz.shadowW * 0.52 * Math.abs(scaleX),
-      sz.shadowH * 0.52 * Math.abs(scaleY),
+      y + shadowOffsetY,
+      sz.shadowW * 0.52 * Math.abs(scaleX) * shadowScale,
+      sz.shadowH * 0.52 * Math.abs(scaleY) * shadowScale,
       (opts.shadowAlpha != null ? opts.shadowAlpha : 0.34) * alpha
     );
+  }
+
+  let drawSrc = img;
+  if (opts.tintColor) {
+    const tw = Math.max(2, Math.ceil(sz.w));
+    const th = Math.max(2, Math.ceil(sz.h));
+    if (tintCanvas.width !== tw || tintCanvas.height !== th) {
+      tintCanvas.width = tw;
+      tintCanvas.height = th;
+    } else {
+      tintCtx.clearRect(0, 0, tw, th);
+    }
+    tintCtx.globalCompositeOperation = 'source-over';
+    tintCtx.drawImage(img, 0, 0, tw, th);
+    tintCtx.globalCompositeOperation = 'source-atop';
+    tintCtx.fillStyle = opts.tintColor;
+    tintCtx.fillRect(0, 0, tw, th);
+    tintCtx.globalCompositeOperation = 'source-over';
+    drawSrc = tintCanvas;
   }
 
   ctx.save();
@@ -5618,13 +6077,54 @@ function drawSpriteAnchored(spriteKey, x, y, opts = {}) {
   if (rot) ctx.rotate(rot);
   ctx.scale(flipX * scaleX, scaleY);
   ctx.globalAlpha = alpha;
-  ctx.drawImage(img, -sz.w * 0.5, -sz.h * sz.anchorY, sz.w, sz.h);
+  ctx.drawImage(drawSrc, -sz.w * 0.5, -sz.h * sz.anchorY, sz.w, sz.h);
   ctx.restore();
 
   return {
     topY: y + offsetY - sz.h * sz.anchorY * scaleY,
     w: sz.w * Math.abs(scaleX),
     h: sz.h * scaleY
+  };
+}
+
+function getStationDragRenderStyle(stationId) {
+  if (typeof stationDrag !== 'undefined' && stationDrag) {
+    if (stationDrag.active && stationDrag.stationId === stationId) {
+      return {
+        isDragging: true,
+        scaleBoost: 1.08,
+        offsetY: -14,
+        alpha: 0.84,
+        shadowScale: 1.24,
+        shadowOffsetY: 9,
+        shadowAlpha: 0.24,
+        tintColor: stationDrag.valid ? null : 'rgba(235, 38, 28, 0.62)'
+      };
+    }
+    if (stationDrag.snapBack && stationDrag.snapBack.stationId === stationId) {
+      const sb = stationDrag.snapBack;
+      const rem = Math.max(0, 1 - sb.elapsed / Math.max(0.01, sb.duration));
+      return {
+        isDragging: false,
+        scaleBoost: 1 + 0.08 * rem,
+        offsetY: -12 * rem,
+        alpha: 1 - 0.14 * rem,
+        shadowScale: 1 + 0.2 * rem,
+        shadowOffsetY: 4 + 4 * rem,
+        shadowAlpha: 0.34 - 0.08 * rem,
+        tintColor: rem > 0.1 ? `rgba(235, 38, 28, ${(0.55 * rem).toFixed(2)})` : null
+      };
+    }
+  }
+  return {
+    isDragging: false,
+    scaleBoost: 1,
+    offsetY: 0,
+    alpha: 1,
+    shadowScale: 1,
+    shadowOffsetY: 4,
+    shadowAlpha: null,
+    tintColor: null
   };
 }
 
@@ -5635,6 +6135,7 @@ function drawStationSprite(stationId, time) {
   if (!st) return;
   const job = state.stationJobs[stationId];
   const anim = upgradeAnims[stationId];
+  const dragFx = getStationDragRenderStyle(stationId);
 
   // --- PLATTENLAGER (GEBAUT) ---
   if (stationId === 'panelYard') {
@@ -5650,13 +6151,27 @@ function drawStationSprite(stationId, time) {
       scaleX = Math.max(0.2, elastic);
       scaleY = Math.max(0.2, elastic);
     }
-    drawSpriteAnchored('plattenlager', st.x, st.y, { scaleX, scaleY });
+    drawSpriteAnchored('plattenlager', st.x, st.y, {
+      scaleX: scaleX * dragFx.scaleBoost,
+      scaleY: scaleY * dragFx.scaleBoost,
+      offsetY: dragFx.offsetY,
+      alpha: dragFx.alpha,
+      shadowScale: dragFx.shadowScale,
+      shadowOffsetY: dragFx.shadowOffsetY,
+      shadowAlpha: dragFx.shadowAlpha != null ? dragFx.shadowAlpha : 0.34,
+      tintColor: dragFx.tintColor
+    });
     const visualPanels = Math.max(0, getItemCount('panels') - getInFlightDeliveryPanels());
     if (visualPanels > 0) {
       drawSpriteAnchored('platten', st.x - 42, st.y + 12, {
-        scaleX: 0.72 * scaleX,
-        scaleY: 0.72 * scaleY,
-        shadowAlpha: 0.24
+        scaleX: 0.72 * scaleX * dragFx.scaleBoost,
+        scaleY: 0.72 * scaleY * dragFx.scaleBoost,
+        offsetY: dragFx.offsetY,
+        alpha: dragFx.alpha,
+        shadowScale: dragFx.shadowScale,
+        shadowOffsetY: dragFx.shadowOffsetY,
+        shadowAlpha: 0.24,
+        tintColor: dragFx.tintColor
       });
     }
     return;
@@ -5675,20 +6190,29 @@ function drawStationSprite(stationId, time) {
     if (totalVisual <= 0) {
       // Dezente Bodenmarkierung + sanfte Vorschau, damit das Holzlager immer antippbar & erkennbar bleibt
       ctx.save();
-      ctx.strokeStyle = 'rgba(110, 62, 22, 0.35)';
+      ctx.strokeStyle = dragFx.tintColor ? 'rgba(235, 52, 42, 0.8)' : 'rgba(110, 62, 22, 0.35)';
       ctx.lineWidth = 2.5;
       ctx.setLineDash([7, 6]);
       ctx.beginPath();
-      ctx.ellipse(st.x, st.y, 64, 24, 0, 0, Math.PI * 2);
+      ctx.ellipse(st.x, st.y, 64 * dragFx.scaleBoost, 24 * dragFx.scaleBoost, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.restore();
-      drawSpriteAnchored('stamm', st.x, st.y, { alpha: 0.22, shadowAlpha: 0.12 });
+      drawSpriteAnchored('stamm', st.x, st.y, {
+        scaleX: dragFx.scaleBoost,
+        scaleY: dragFx.scaleBoost,
+        offsetY: dragFx.offsetY,
+        alpha: dragFx.isDragging ? 0.55 : 0.22,
+        shadowScale: dragFx.shadowScale,
+        shadowOffsetY: dragFx.shadowOffsetY,
+        shadowAlpha: 0.12,
+        tintColor: dragFx.tintColor
+      });
       return;
     }
 
     const popBoost = logPilePop > 0 ? Math.sin(logPilePop * Math.PI) * 0.14 : 0;
-    const scale = 1 + popBoost;
+    const scale = (1 + popBoost) * dragFx.scaleBoost;
     const presentWoods = WOOD_IDS.filter(wId => visualByWood[wId] > 0);
 
     if (presentWoods.length === 1) {
@@ -5698,12 +6222,23 @@ function drawStationSprite(stationId, time) {
         drawSpriteAnchored(spKey, st.x + 28, st.y - 20, {
           scaleX: 0.82 * scale,
           scaleY: 0.82 * scale,
-          shadowAlpha: 0.25
+          offsetY: dragFx.offsetY,
+          alpha: dragFx.alpha,
+          shadowScale: dragFx.shadowScale,
+          shadowOffsetY: dragFx.shadowOffsetY,
+          shadowAlpha: 0.25,
+          tintColor: dragFx.tintColor
         });
       }
       drawSpriteAnchored(spKey, st.x, st.y, {
         scaleX: scale,
-        scaleY: scale
+        scaleY: scale,
+        offsetY: dragFx.offsetY,
+        alpha: dragFx.alpha,
+        shadowScale: dragFx.shadowScale,
+        shadowOffsetY: dragFx.shadowOffsetY,
+        shadowAlpha: dragFx.shadowAlpha != null ? dragFx.shadowAlpha : 0.34,
+        tintColor: dragFx.tintColor
       });
     } else {
       // Mehrere Holzarten gleichzeitig sauber gestaffelt nebeneinander anzeigen
@@ -5716,7 +6251,12 @@ function drawStationSprite(stationId, time) {
         drawSpriteAnchored(WOOD_TYPES[wId].logSprite, st.x + off.dx, st.y + off.dy, {
           scaleX: off.sc * scale,
           scaleY: off.sc * scale,
-          shadowAlpha: 0.26
+          offsetY: dragFx.offsetY,
+          alpha: dragFx.alpha,
+          shadowScale: dragFx.shadowScale,
+          shadowOffsetY: dragFx.shadowOffsetY,
+          shadowAlpha: 0.26,
+          tintColor: dragFx.tintColor
         });
       }
     }
@@ -5753,10 +6293,20 @@ function drawStationSprite(stationId, time) {
     scaleY = 1 - vib * (stationId === 'laser' || stationId === 'printer3d' ? 0.008 : 0.014);
   }
 
-  drawSpriteAnchored(spriteKey, st.x, st.y, { scaleX, scaleY, rot });
+  drawSpriteAnchored(spriteKey, st.x, st.y, {
+    scaleX: scaleX * dragFx.scaleBoost,
+    scaleY: scaleY * dragFx.scaleBoost,
+    rot,
+    offsetY: dragFx.offsetY,
+    alpha: dragFx.alpha,
+    shadowScale: dragFx.shadowScale,
+    shadowOffsetY: dragFx.shadowOffsetY,
+    shadowAlpha: dragFx.shadowAlpha != null ? dragFx.shadowAlpha : 0.34,
+    tintColor: dragFx.tintColor
+  });
 
   // v0.11: Spezielle Maschinen-Animationen (rotes Laserlicht-Glimmen & beweglicher 3D-Druckkopf)
-  if (!anim && job && job.phase === 'auto') {
+  if (!anim && !dragFx.isDragging && job && job.phase === 'auto') {
     if (stationId === 'laser') {
       const scanX = st.x - 10 + Math.sin(time * 4.4) * 14;
       const scanY = st.y - 78 + Math.cos(time * 6.8) * 5;
@@ -5824,8 +6374,8 @@ function drawStationSprite(stationId, time) {
 
 function drawWorkerSprite(w, time) {
   if (w.inVan) return;
-  const isMoving = w.state === 'walking' || w.state === 'strolling' || w.state === 'walking_to_van';
-  const isWorking = w.state === 'working';
+  const isMoving = w.state === 'walking' || w.state === 'strolling' || w.state === 'walking_to_van' || Boolean(w.isRelocating);
+  const isWorking = w.state === 'working' && !w.isRelocating;
 
   const walkBounce = isMoving ? Math.abs(Math.sin(w.animTime * 11)) * 7 : 0;
   const tilt = isMoving
@@ -6036,48 +6586,16 @@ function drawStationOverlays(time) {
     if (anim && anim.isNewBuilding && !anim.swapped) continue;
     const st = getStation(id);
     if (!st) continue;
-    const lvl = state.machines[id] || 1;
-    const spriteKey = getStationSpriteKey(id);
-    const sz = getSpriteDrawSize(spriteKey);
-    const topY = st.y - sz.h * sz.anchorY;
 
-    // --- NAMENSSCHILD UNTER DER STATION ---
-    let labelText = '';
-    if (id === 'drafting') {
-      labelText = lvl >= 2 ? 'Computer / CAD' : 'Zeichnungsbrett';
-    } else if (id === 'laser') {
-      labelText = 'Lasergravur';
-    } else if (id === 'printer3d') {
-      labelText = '3D-Drucker';
-    } else if (MACHINES[id]) {
-      labelText = `${st.name} · St.${lvl}`;
-    } else if (id === 'lumberyard') {
-      labelText = `${st.name} (${getItemCount('logs')})`;
-    } else if (id === 'panelYard') {
-      labelText = `${st.name} (${getItemCount('panels')})`;
-    } else {
-      labelText = st.name;
-    }
-
-    ctx.save();
-    ctx.font = 'bold 13.5px Trebuchet MS, sans-serif';
-    const tw = ctx.measureText(labelText).width + 20;
-    const ly = st.y + 14;
-    ctx.fillStyle = 'rgba(72, 38, 14, 0.88)';
-    ctx.strokeStyle = '#e7bd75';
-    ctx.lineWidth = 1.8;
-    drawRoundedRect(st.x - tw * 0.5, ly, tw, 23, 11.5);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = '#fff5dc';
-    ctx.textAlign = 'center';
-    ctx.fillText(labelText, st.x, ly + 16);
-    ctx.restore();
-
-    // --- FORTSCHRITTSBALKEN & SPRECHBLASE ÜBER DER AKTIVEN STATION ---
+    // v0.12: Keine Namensschilder/Labels unter Maschinen & Gebäuden im Canvas –
+    // Fortschrittsbalken, Fertig-Symbole und Hinweis-/Sprechblasen bleiben bestehen.
     const job = state.stationJobs[id];
     if (!job) continue;
+
+    const spriteKey = getStationSpriteKey(id);
+    const sz = getSpriteDrawSize(spriteKey);
+    const dragFx = getStationDragRenderStyle(id);
+    const topY = st.y + dragFx.offsetY - sz.h * sz.anchorY * dragFx.scaleBoost;
 
     let pct = 0;
     let remText = 'Wartet…';
@@ -6282,13 +6800,28 @@ function render(time) {
   for (const id of getActiveStationIds()) {
     if (!isStationBuilt(id)) continue;
     const st = getStation(id);
-    if (st) drawables.push({ y: st.y, draw: () => drawStationSprite(id, time) });
+    if (!st) continue;
+    const isDragged = typeof stationDrag !== 'undefined' && stationDrag.active && stationDrag.stationId === id;
+    drawables.push({
+      y: isDragged ? WORLD_H + 500 : st.y,
+      draw: () => drawStationSprite(id, time)
+    });
   }
 
   // Fertiges Möbelstück als Deko-Vorschau neben der Möbelwerkstatt, wenn Bestand > 0
   const dispFurn = getDisplayFurnitureInfo();
   if (dispFurn) {
-    const dispSpot = getCurrentLayout().furnitureDisplaySpot;
+    const curLay = getCurrentLayout();
+    let dispSpot = curLay.furnitureDisplaySpot;
+    const wbDef = curLay.stations.workbench;
+    const wbCur = getStation('workbench', { ignoreDrag: true });
+    if (wbDef && wbCur && (wbCur.x !== wbDef.x || wbCur.y !== wbDef.y)) {
+      const shiftedX = wbCur.x + (dispSpot.x - wbDef.x);
+      const shiftedY = wbCur.y + (dispSpot.y - wbDef.y);
+      if (isPointOnAllowedFloor(shiftedX, shiftedY)) {
+        dispSpot = { x: shiftedX, y: shiftedY };
+      }
+    }
     drawables.push({
       y: dispSpot.y,
       draw: () => {
@@ -6862,13 +7395,14 @@ function flashInventorySlot(itemKey) {
   setTimeout(() => slot.classList.remove('flash'), 380);
 }
 
-function showToast(message, variant = '') {
+function showToast(message, variant = '', durationMs = 3000) {
   const container = document.getElementById('toast-container');
   const div = document.createElement('div');
-  div.className = `toast ${variant ? 'toast-' + variant : ''}`;
+  const longCls = durationMs > 3500 ? ' toast-long' : '';
+  div.className = `toast ${variant ? 'toast-' + variant : ''}${longCls}`;
   div.textContent = message;
   container.appendChild(div);
-  setTimeout(() => div.remove(), 3000);
+  setTimeout(() => div.remove(), Math.max(2000, durationMs));
 }
 
 function spawnCoinAnimation(amount, compact = false) {
@@ -6923,6 +7457,9 @@ function cancelActiveGestures() {
   gesture.wasMultiTouch = false;
   camera.vx = 0;
   camera.vy = 0;
+  if (typeof cancelStationDrag === 'function') {
+    cancelStationDrag(false);
+  }
 }
 
 let modalPointerDown = false;
@@ -9846,6 +10383,15 @@ function renderGameMenuModal() {
   };
   actions.appendChild(menuBtn);
 
+  const resetPosBtn = document.createElement('button');
+  resetPosBtn.type = 'button';
+  resetPosBtn.className = 'modal-btn game-menu-btn btn-teal';
+  resetPosBtn.textContent = '📍 Maschinen-Plätze zurücksetzen';
+  resetPosBtn.onclick = () => {
+    resetStationPositions();
+  };
+  actions.appendChild(resetPosBtn);
+
   const audioGrid = document.createElement('div');
   audioGrid.className = 'game-menu-audio-grid';
 
@@ -9896,7 +10442,7 @@ function renderHelpModal() {
     <div class="help-step"><strong>1. Vorausplanen &amp; Lieferzeiten</strong>Stämme, Platten &amp; Material (Leim, Schrauben, Dübel, Filament) brauchen Lieferzeit («Unterwegs») – der Lastwagen fährt über die vordere Spur ans Holzlager.</div>
     <div class="help-step"><strong>2. Massivholz, Pläne &amp; Direktverkauf</strong>Sägen → Trocknen → Hobeln → Möbel bauen. Grössere Möbel (Bank, Tisch, Schrank, Küche, Korpus) brauchen zuerst einen Bauplan vom Zeichnungsbrett / Computer (CAD)! Ware ohne Auftrag kannst du im Lager direkt für 60 % verkaufen.</div>
     <div class="help-step"><strong>3. Lasergravur, 3D-Drucker &amp; Auslieferung</strong>Ab Werkstatt-Stufe 2 gravierst du Schilder am Laser und druckst 3D-Teile aus Filament (beide arbeiten nach 3 s Start selbstständig!). Jungschreiner (⭐) &amp; Erfahrene (👑, ×0.75) liefern Aufträge aus – Lehrlinge (🎓) dürfen nicht liefern!</div>
-    <div class="help-step"><strong>4. Team, Speichern, Audio &amp; Kamera</strong>Gib deinen Mitarbeitenden eigene Namen (im Shop per ✏️). Über «☰» oben rechts kannst du speichern oder ins Hauptmenü zu anderen Spielständen wechseln. Mit 1 Finger verschieben, mit 2 Fingern zoomen!</div>
+    <div class="help-step"><strong>4. Team, Verschieben, Speichern &amp; Kamera</strong>Gib deinen Mitarbeitenden eigene Namen (im Shop per ✏️). Halte den Finger (oder die Maus) ca. 0,6 Sek. auf einer Maschine, um sie frei auf dem Werkstattboden zu verschieben – im «☰»-Menü kannst du alle Plätze wieder zurücksetzen. Mit 1 Finger verschieben, mit 2 Fingern zoomen!</div>
   `;
   elModalBody.appendChild(steps);
 
@@ -10276,12 +10822,24 @@ function enterGameSession() {
   resizeCanvas();
   resetCameraView(false);
   updateHud();
+  let hadV11Toast = false;
   if (state && state.migrations && state.migrations.pendingV11Toast) {
     state.migrations.pendingV11Toast = false;
+    hadV11Toast = true;
     setTimeout(() => {
-      showToast('📐 Neu: Zeichnungsbrett im Shop! Du hast 2 Gratis-Pläne «Tisch» erhalten.', 'good');
+      showToast('📐 Neu: Zeichnungsbrett im Shop! Du hast 2 Gratis-Pläne «Tisch» erhalten.', 'good', 4200);
     }, 350);
   }
+  try {
+    if (localStorage.getItem(V12_MOVE_TIP_KEY) !== '1') {
+      localStorage.setItem(V12_MOVE_TIP_KEY, '1');
+      setTimeout(() => {
+        if (appMode === 'playing') {
+          showToast('Tipp: Finger auf einer Maschine lassen, um sie zu verschieben', 'good', 4800);
+        }
+      }, hadV11Toast ? 1800 : 750);
+    }
+  } catch (_) {}
   lastFrame = performance.now();
   autoSaveAccum = 0;
 }
@@ -10339,6 +10897,113 @@ const gesture = {
   prevPinchMidY: 0
 };
 
+// Verschiebe-Modus für Maschinen/Stationen per 0,6 s Gedrückthalten (v0.12)
+const stationDrag = {
+  pendingStationId: null,
+  pendingPointerId: null,
+  pendingStartTime: 0,
+  pendingTimer: null,
+  active: false,
+  stationId: null,
+  pointerId: null,
+  originX: 0,
+  originY: 0,
+  offsetX: 0,
+  offsetY: 0,
+  curX: 0,
+  curY: 0,
+  valid: true,
+  snapBack: null
+};
+
+function clearPendingStationDrag() {
+  if (stationDrag.pendingTimer) {
+    clearTimeout(stationDrag.pendingTimer);
+    stationDrag.pendingTimer = null;
+  }
+  stationDrag.pendingStationId = null;
+  stationDrag.pendingPointerId = null;
+  stationDrag.pendingStartTime = 0;
+}
+
+function cancelStationDrag(withSnapBack = false) {
+  clearPendingStationDrag();
+  if (stationDrag.active) {
+    const sid = stationDrag.stationId;
+    const fromX = stationDrag.curX;
+    const fromY = stationDrag.curY;
+    const toX = stationDrag.originX;
+    const toY = stationDrag.originY;
+    stationDrag.active = false;
+    stationDrag.stationId = null;
+    stationDrag.pointerId = null;
+    stationDrag.valid = true;
+    if (withSnapBack && sid && Math.hypot(fromX - toX, fromY - toY) > 2) {
+      stationDrag.snapBack = {
+        stationId: sid,
+        fromX,
+        fromY,
+        toX,
+        toY,
+        elapsed: 0,
+        duration: 0.24
+      };
+    } else {
+      stationDrag.snapBack = null;
+    }
+    canvas.style.cursor = 'grab';
+  } else if (!withSnapBack) {
+    stationDrag.snapBack = null;
+  }
+}
+
+function activatePendingStationDrag() {
+  const sid = stationDrag.pendingStationId;
+  const pid = stationDrag.pendingPointerId;
+  clearPendingStationDrag();
+  if (!sid || pid == null) return;
+  if (appMode !== 'playing' || !assetsReady || openModal || workshopTransition) return;
+  if (gesture.isDragging || gesture.wasMultiTouch || activePointers.size !== 1) return;
+  const ptr = activePointers.get(pid);
+  if (!ptr) return;
+  if (!isStationBuilt(sid)) return;
+  const st = getStation(sid, { ignoreDrag: true });
+  if (!st) return;
+
+  const worldPt = screenToWorld(ptr.x, ptr.y);
+  stationDrag.snapBack = null;
+  stationDrag.active = true;
+  stationDrag.stationId = sid;
+  stationDrag.pointerId = pid;
+  stationDrag.originX = st.x;
+  stationDrag.originY = st.y;
+  stationDrag.offsetX = st.x - worldPt.x;
+  stationDrag.offsetY = st.y - worldPt.y;
+  stationDrag.curX = st.x;
+  stationDrag.curY = st.y;
+  stationDrag.valid = isValidStationPosition(sid, st.x, st.y);
+
+  gesture.isDragging = false;
+  hoveredStationId = null;
+  camera.vx = 0;
+  camera.vy = 0;
+  camera.target = null;
+  canvas.style.cursor = 'grabbing';
+
+  try {
+    if (navigator.vibrate) navigator.vibrate(30);
+  } catch (_) {}
+  Sound.tap();
+}
+
+function updateStationDrag(dt) {
+  if (!stationDrag.snapBack) return;
+  stationDrag.snapBack.elapsed += dt;
+  if (stationDrag.snapBack.elapsed >= stationDrag.snapBack.duration) {
+    stationDrag.snapBack = null;
+  }
+}
+
 function getTwoPointerMetrics() {
   const pts = Array.from(activePointers.values());
   const a = pts[0];
@@ -10350,10 +11015,17 @@ function getTwoPointerMetrics() {
   };
 }
 
+canvas.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+});
+
 canvas.addEventListener('pointerdown', (e) => {
   if (appMode !== 'playing' || !assetsReady || openModal || e.target !== canvas) return;
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   Sound.unlock();
+
+  // Während eine Maschine verschoben wird, ignorieren wir weitere Finger (Kamera-Pan gesperrt)
+  if (stationDrag.active) return;
 
   try {
     canvas.setPointerCapture(e.pointerId);
@@ -10373,7 +11045,20 @@ canvas.addEventListener('pointerdown', (e) => {
     gesture.lastTime = performance.now();
     gesture.isDragging = false;
     gesture.wasMultiTouch = false;
+
+    clearPendingStationDrag();
+    if (!workshopTransition) {
+      const worldPt = screenToWorld(e.clientX, e.clientY);
+      const hit = findStationAt(worldPt.x, worldPt.y);
+      if (hit && hit !== 'deliveryVan' && isStationBuilt(hit)) {
+        stationDrag.pendingStationId = hit;
+        stationDrag.pendingPointerId = e.pointerId;
+        stationDrag.pendingStartTime = performance.now();
+        stationDrag.pendingTimer = setTimeout(activatePendingStationDrag, STATION_HOLD_MS);
+      }
+    }
   } else if (activePointers.size === 2) {
+    clearPendingStationDrag();
     gesture.wasMultiTouch = true;
     gesture.isDragging = true;
     hoveredStationId = null;
@@ -10387,11 +11072,23 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => {
   if (appMode !== 'playing' || !assetsReady || openModal) return;
 
+  if (stationDrag.active) {
+    if (e.pointerId === stationDrag.pointerId) {
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const worldPt = screenToWorld(e.clientX, e.clientY);
+      stationDrag.curX = worldPt.x + stationDrag.offsetX;
+      stationDrag.curY = worldPt.y + stationDrag.offsetY;
+      stationDrag.valid = isValidStationPosition(stationDrag.stationId, stationDrag.curX, stationDrag.curY);
+    }
+    return;
+  }
+
   if (activePointers.has(e.pointerId)) {
     activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
     // 2 Finger = Pinch-Zoom um den Mittelpunkt der Finger (+ gemeinsames Verschieben)
     if (activePointers.size === 2) {
+      clearPendingStationDrag();
       const m = getTwoPointerMetrics();
       const curDist = Math.max(10, m.dist);
       const scaleRatio = curDist / Math.max(10, gesture.prevPinchDist);
@@ -10414,6 +11111,7 @@ canvas.addEventListener('pointermove', (e) => {
     if (activePointers.size === 1 && e.pointerId === gesture.downPointerId) {
       const moveDist = Math.hypot(e.clientX - gesture.startX, e.clientY - gesture.startY);
       if (!gesture.isDragging && moveDist >= TAP_MOVE_THRESHOLD) {
+        clearPendingStationDrag();
         gesture.isDragging = true;
         hoveredStationId = null;
         canvas.style.cursor = 'grabbing';
@@ -10451,6 +11149,63 @@ canvas.addEventListener('pointermove', (e) => {
 });
 
 function handlePointerEnd(e, isCancel) {
+  if (stationDrag.active && e.pointerId === stationDrag.pointerId) {
+    activePointers.delete(e.pointerId);
+    const sid = stationDrag.stationId;
+    const dropX = stationDrag.curX;
+    const dropY = stationDrag.curY;
+    const origX = stationDrag.originX;
+    const origY = stationDrag.originY;
+    const isValidDrop = !isCancel && isValidStationPosition(sid, dropX, dropY);
+
+    stationDrag.active = false;
+    stationDrag.stationId = null;
+    stationDrag.pointerId = null;
+    stationDrag.valid = true;
+
+    gesture.downPointerId = null;
+    gesture.isDragging = false;
+    gesture.wasMultiTouch = false;
+    camera.vx = 0;
+    camera.vy = 0;
+
+    if (isValidDrop) {
+      setCustomStationPos(state.workshopLevel, sid, dropX, dropY);
+      relocateWorkersForStation(sid);
+      spawnUpgradeDustBurst(dropX, dropY - 18, 7);
+      Sound.tap();
+      saveState(true);
+    } else {
+      if (Math.hypot(dropX - origX, dropY - origY) > 2) {
+        stationDrag.snapBack = {
+          stationId: sid,
+          fromX: dropX,
+          fromY: dropY,
+          toX: origX,
+          toY: origY,
+          elapsed: 0,
+          duration: 0.24
+        };
+      }
+      if (!isCancel) {
+        Sound.error();
+      }
+    }
+
+    if (e.pointerType !== 'touch') {
+      const pt = screenToWorld(e.clientX, e.clientY);
+      hoveredStationId = findStationAt(pt.x, pt.y);
+      canvas.style.cursor = hoveredStationId ? 'pointer' : 'grab';
+    } else {
+      canvas.style.cursor = 'grab';
+    }
+    return;
+  }
+
+  if (e.pointerId === stationDrag.pendingPointerId) {
+    clearPendingStationDrag();
+  }
+
   if (!activePointers.delete(e.pointerId)) return;
 
   if (activePointers.size === 1) {
@@ -10515,10 +11270,15 @@ function handlePointerEnd(e, isCancel) {
 
 canvas.addEventListener('pointerup', (e) => handlePointerEnd(e, false));
 canvas.addEventListener('pointercancel', (e) => handlePointerEnd(e, true));
+window.addEventListener('blur', () => {
+  if (stationDrag.active || stationDrag.pendingStationId) {
+    cancelActiveGestures();
+  }
+});
 
 // PC: Mausrad-Zoom um den Mauszeiger
 canvas.addEventListener('wheel', (e) => {
-  if (appMode !== 'playing' || !assetsReady || openModal) return;
+  if (appMode !== 'playing' || !assetsReady || openModal || stationDrag.active) return;
   e.preventDefault();
   camera.vx = 0;
   camera.vy = 0;
@@ -10768,7 +11528,9 @@ elBackdrop.addEventListener('click', (e) => {
 
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    if (openModal) {
+    if (stationDrag.active) {
+      cancelStationDrag(true);
+    } else if (openModal) {
       closeModal();
     } else if (appMode === 'menu' && menuView !== 'home' && !menuRenamingId && !menuDeletingId) {
       setMenuView('home');
@@ -10794,6 +11556,7 @@ function tick(now) {
 
   if (appMode === 'playing') {
     updateCamera(dt);
+    updateStationDrag(dt);
     updateWorkshopTransition(dt);
     updateIncomingDeliveries(dt);
     updateOutgoingDeliveries(dt);

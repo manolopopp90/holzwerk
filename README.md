@@ -1,12 +1,23 @@
-# Holzwerk – Schreinerspiel (v0.11 – Lasergravur, 3D-Drucker, CAD & Pläne)
+# Holzwerk – Schreinerspiel (v0.12 – Keine Beschriftung, Maschinen verschieben)
 
 Ein gemütliches isometrisches Schreinerspiel für Kinder (6–12 Jahre), optimiert für Tablet (Touch) und Desktop. Läuft komplett offline ohne externe Bibliotheken oder Build-Tools.
 
 ## Starten
 
-Einfach `index.html` per Doppelklick im Browser öffnen (Chrome, Edge, Safari, Firefox – auch auf dem Tablet). Alle Bilder aus `assets/` werden beim Start mit Ladebalken vorgeladen; danach öffnet sich das **Hauptmenü** und die Hintergrundmusik startet nach der ersten Berührung (Browser-Autoplay-Schutz). Alle Spielstände (inkl. Musik- und Geräusche-Einstellungen, Schreinerei-Name, Team & selbst gewählten Namen, Werkstatt-Stufe, Holzarten, Plattenmaterial, Kleinmaterial & Filament, Bauplänen, gravierten Produkten, 3D-Druckwaren, laufenden Bestellungen/Auslieferungen, Anlagen und lackierten Möbeln) werden automatisch im Browser (`localStorage`) gespeichert. Ältere Spielstände werden beim Laden verlustfrei migriert – bestehende Spielstände ohne Zeichnungsbrett erhalten einmalig **2 Gratis-Pläne «Tisch»** inklusive Hinweis.
+Einfach `index.html` per Doppelklick im Browser öffnen (Chrome, Edge, Safari, Firefox – auch auf dem Tablet). Alle Bilder aus `assets/` werden beim Start mit Ladebalken vorgeladen; danach öffnet sich das **Hauptmenü** und die Hintergrundmusik startet nach der ersten Berührung (Browser-Autoplay-Schutz). Alle Spielstände (inkl. Musik- und Geräusche-Einstellungen, Schreinerei-Name, individueller Maschinen-Plätze pro Werkstatt-Stufe, Team & selbst gewählten Namen, Werkstatt-Stufe, Holzarten, Plattenmaterial, Kleinmaterial & Filament, Bauplänen, gravierten Produkten, 3D-Druckwaren, laufenden Bestellungen/Auslieferungen, Anlagen und lackierten Möbeln) werden automatisch im Browser (`localStorage`) gespeichert und optional über Google Drive (`cloudsync.js`) gesichert. Ältere Spielstände werden beim Laden verlustfrei migriert.
 
-## Neu in v0.11
+## Neu in v0.12
+
+- **Aufgeräumte Werkstatt ohne Maschinen-Beschriftungen:** Die Namensschilder unter Maschinen und Gebäuden auf dem Werkstattboden (Canvas) wurden komplett entfernt. Fortschrittsbalken, Fertig-Symbole und Hinweis-/Sprechblasen bleiben sichtbar; der genaue Name erscheint wie gewohnt im Pop-up beim Antippen.
+- **Maschinen frei verschieben per Gedrückthalten (Touch & Maus):**
+  - Finger (oder Maustaste) ca. **0,6 s** ruhig auf einer Maschine/Station halten (Toleranz 10 px) → Verschiebe-Modus mit kurzem Vibrations-Feedback (`navigator.vibrate(30)`), leicht angehobener Maschine (Skalierung `1.08`, grösserer Schatten, leicht transparent) und gesperrtem Kamera-Pan.
+  - Beim Ziehen werden die erlaubte Bodenfläche der jeweiligen Werkstatt-Stufe (frei von Wänden, Tor, Fahrzeug-Fahrspuren und dem Büro in Stufe 3) sowie Überlappungen mit anderen Stationen geprüft: Auf ungültigen Plätzen färbt sich die Maschine rot und springt beim Loslassen sanft an ihren alten Platz zurück.
+  - **Arbeitsplatz & Trefferfläche wandern mit:** Laufende Arbeiten laufen ohne Unterbrechung weiter und Mitarbeitende laufen sichtbar zur neuen Position.
+  - **Speichern & Zurücksetzen:** Benutzerdefinierte Positionen werden pro Spielstand und pro Werkstatt-Stufe (`state.stationPos[workshopLevel][stationId]`) im Spielstand (inkl. Google-Drive-Sync) gespeichert. Nach einem Werkstatt-Ausbau gelten zunächst die Standardpositionen der neuen Stufe. Im **«☰»-Menü** lässt sich jederzeit über **«Maschinen-Plätze zurücksetzen»** das Standardlayout wiederherstellen.
+  - Beim ersten Spielstart erscheint einmalig der Hinweis-Toast: *«Tipp: Finger auf einer Maschine lassen, um sie zu verschieben»*.
+  - Kurzes Antippen öffnet unverändert das Stations-Pop-up; normales Ziehen ohne Halten bewegt weiterhin die Kamera.
+
+## Bewährte Features aus v0.1–v0.11
 
 - **Zeichnungsbrett & Computer/CAD (`zeichenbrett.png`, `computer_cad.png`) und Baupläne (`ware_plan.png`):**
   - **Zeichnungsbrett** (ab Werkstatt-Stufe 1, 600 CHF im Shop unter «Maschinen») → Upgrade **Computer / CAD** (ab Werkstatt-Stufe 2, 3500 CHF, Arbeitszeit ×0.4).
@@ -25,8 +36,6 @@ Einfach `index.html` per Doppelklick im Browser öffnen (Chrome, Edge, Safari, F
 - **Neue Aufträge, Lager & Direktverkauf:**
   - Neue Auftragsarten **«Gravierte Geschenke»** (2–4 Stück), **«3D-Druck-Teile»** (2–5 Stück) sowie **gemischte Kombi-Aufträge** (z. B. Tisch + graviertes Schild) erscheinen automatisch, sobald die jeweilige Maschine gekauft ist.
   - Lagerleiste oben und Lager-Ansicht zeigen Pläne, gravierte Produkte, 3D-Druckwaren und Filament mit eigenen Bildern; überschüssige Ware lässt sich im Lager direkt für 60 % verkaufen.
-
-## Bewährte Features aus v0.1–v0.10
 
 - **Nur gekaufte Maschinen sichtbar (v0.10):** Leere Werkstattböden in Stufe 2 & 3; nicht gekaufte Anlagen und Maschinen (Plattenlager, Plattenfräse, Lackieranlage, Zeichnungsbrett, Laser, 3D-Drucker) erscheinen erst nach dem Kauf mit Staub- und Konfetti-Bauanimation. Pro Station wird stets nur die aktuelle Ausbaustufe gezeichnet.
 - **Hauptmenü & mehrere Spielstände (v0.9):** Holzschild-Startmenü mit wippenden Schreiner-Figuren, beliebig vielen benannten Spielständen (laden, umbenennen, löschen), In-Game-Holzschild und Menü-Knopf `☰`.
@@ -48,7 +57,7 @@ Einfach `index.html` per Doppelklick im Browser öffnen (Chrome, Edge, Safari, F
 2. **Vorausplanen & Bestellen:** Stämme, Platten, Kleinmaterial (Leim, Schrauben, Dübel) und Filament rechtzeitig bestellen – laufende Bestellungen erscheinen mit Countdown unter **«Unterwegs»**.
 3. **Massivholz, Baupläne & Platten-Kette:** Stämme sägen → trocknen → hobeln → für grössere Möbel Baupläne am **Zeichnungsbrett / Computer (CAD)** zeichnen → Möbel bauen (optional bei Schrank/Küche mit **3D-Griffen** für +15 % Ertrag) → optional lackieren (`✨`). Ab Stufe 2 zusätzlich Platten zuschneiden → CNC → Plattenmöbel zusammenbauen sowie **Lasergravur** und **3D-Drucker** betreiben.
 4. **Aufträge ausliefern oder direkt verkaufen:** Unten auf **«Aufträge»** (oder direkt auf den Lieferwagen am Tor) tippen, um fertige Aufträge auszuliefern – oder oben rechts auf **«Möbel»** tippen, um überschüssige Ware direkt an Laufkundschaft zu verkaufen.
-5. **Shop & Spielmenü (`☰`):** Unten auf **«Shop»** tippen, um Werkstatt, Material, Anlagen, Mitarbeitende (inkl. ✏️ Umbenennen & Weiterbildung) und Maschinen (inkl. Zeichnungsbrett/CAD, Lasergravur & 3D-Drucker) zu verwalten. Über **«☰»** (oder das Holzschild oben) jederzeit speichern oder zurück ins Hauptmenü wechseln.
+5. **Shop, Maschinen umstellen & Spielmenü (`☰`):** Unten auf **«Shop»** tippen, um Werkstatt, Material, Anlagen, Mitarbeitende (inkl. ✏️ Umbenennen & Weiterbildung) und Maschinen (inkl. Zeichnungsbrett/CAD, Lasergravur & 3D-Drucker) zu verwalten. Finger/Maus **0,6 s** auf einer Maschine halten, um sie auf dem Werkstattboden zu verschieben. Über **«☰»** (oder das Holzschild oben) jederzeit speichern, Maschinen-Plätze zurücksetzen oder zurück ins Hauptmenü wechseln.
 
 ## Hinweise für Entwickler
 

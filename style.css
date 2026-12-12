@@ -143,6 +143,7 @@ html, body {
   height: 100%;
   display: block;
   touch-action: none;
+  -webkit-touch-callout: none;
   cursor: grab;
 }
 
@@ -681,6 +682,10 @@ html, body {
   font-weight: 800;
   box-shadow: 0 6px 14px rgba(0, 0, 0, 0.28);
   animation: toastIn 0.22s ease, toastOut 0.35s ease 2.6s forwards;
+}
+
+.toast.toast-long {
+  animation: toastIn 0.22s ease, toastOut 0.35s ease 4.35s forwards;
 }
 
 .toast.toast-good {
