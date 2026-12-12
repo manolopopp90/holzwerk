@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Holzwerk – Schreinerspiel (v0.9 – Hauptmenü, mehrere Spielstände)
+   Holzwerk – Schreinerspiel (v0.10 – Nur gekaufte Maschinen sichtbar)
    Reines HTML5 + Canvas 2D, offline, Touch-first, isometrische Werkstatt
    ========================================================================== */
 
@@ -786,34 +786,33 @@ const WORKSHOP_LAYOUTS = {
       [1344, 540],
       [1344, 756],
       [0, 756]
-    ],
-    extraMachineSpots: { saw: [], drying: [], planer: [], workbench: [] }
+    ]
   },
   2: {
     stations: {
-      lumberyard: { id: 'lumberyard', name: 'Holzlager', x: 1034, y: 536, workX: 948, workY: 546, hitRadius: 84 },
-      panelYard:  { id: 'panelYard', name: 'Plattenlager', x: 918, y: 608, workX: 840, workY: 594, hitRadius: 82 },
-      saw:        { id: 'saw', name: 'Sägerei', x: 746, y: 594, workX: 672, workY: 576, hitRadius: 88 },
-      drying:     { id: 'drying', name: 'Trocknung', x: 618, y: 428, workX: 604, workY: 478, hitRadius: 86 },
-      paintBooth: { id: 'paintBooth', name: 'Lackieranlage', x: 472, y: 456, workX: 542, workY: 482, hitRadius: 88 },
-      planer:     { id: 'planer', name: 'Hobelstation', x: 336, y: 506, workX: 420, workY: 522, hitRadius: 84 },
-      panelSaw:   { id: 'panelSaw', name: 'Plattenfräse', x: 392, y: 616, workX: 472, workY: 600, hitRadius: 84 },
-      workbench:  { id: 'workbench', name: 'Möbelwerkstatt', x: 564, y: 650, workX: 636, workY: 614, hitRadius: 90 }
+      lumberyard: { id: 'lumberyard', name: 'Holzlager', x: 1034, y: 510, workX: 946, workY: 528, hitRadius: 84 },
+      panelYard:  { id: 'panelYard', name: 'Plattenlager', x: 910, y: 586, workX: 834, workY: 576, hitRadius: 82 },
+      saw:        { id: 'saw', name: 'Sägerei', x: 748, y: 588, workX: 676, workY: 570, hitRadius: 88 },
+      drying:     { id: 'drying', name: 'Trocknung', x: 626, y: 418, workX: 612, workY: 470, hitRadius: 86 },
+      paintBooth: { id: 'paintBooth', name: 'Lackieranlage', x: 474, y: 452, workX: 544, workY: 478, hitRadius: 88 },
+      planer:     { id: 'planer', name: 'Hobelstation', x: 324, y: 518, workX: 412, workY: 526, hitRadius: 84 },
+      panelSaw:   { id: 'panelSaw', name: 'Plattenfräse', x: 420, y: 614, workX: 494, workY: 592, hitRadius: 84 },
+      workbench:  { id: 'workbench', name: 'Möbelwerkstatt', x: 614, y: 652, workX: 662, workY: 602, hitRadius: 90 }
     },
-    hub: { x: 642, y: 536 },
+    hub: { x: 638, y: 530 },
     strollSpots: [
-      { x: 596, y: 522 },
-      { x: 700, y: 524 },
-      { x: 546, y: 552 },
-      { x: 742, y: 508 },
-      { x: 640, y: 562 },
-      { x: 510, y: 526 }
+      { x: 590, y: 518 },
+      { x: 696, y: 520 },
+      { x: 542, y: 546 },
+      { x: 738, y: 506 },
+      { x: 638, y: 558 },
+      { x: 506, y: 522 }
     ],
-    furnitureDisplaySpot: { x: 472, y: 658 },
+    furnitureDisplaySpot: { x: 518, y: 658 },
     // Untere (vordere) Fahrspur: Lieferanten-Lastwagen
     truckOut: { x: 1176, y: 352 },
-    truckStopDelivery: { x: 896, y: 492 },
-    truckStopPickup: { x: 924, y: 478 },
+    truckStopDelivery: { x: 896, y: 486 },
+    truckStopPickup: { x: 924, y: 472 },
     // Obere (hintere) Fahrspur: Lieferwagen
     vanSpot: { x: 802, y: 382 },
     vanWorkSpot: { x: 728, y: 422 },
@@ -828,41 +827,34 @@ const WORKSHOP_LAYOUTS = {
       [1344, 540],
       [1344, 756],
       [0, 756]
-    ],
-    // Zusätzliche Stellplätze für freigeschaltete Vorgänger-Maschinen
-    extraMachineSpots: {
-      saw: [{ x: 816, y: 646 }],
-      drying: [{ x: 576, y: 492 }],
-      planer: [{ x: 266, y: 556 }],
-      workbench: [{ x: 658, y: 676 }]
-    }
+    ]
   },
   3: {
     stations: {
-      lumberyard: { id: 'lumberyard', name: 'Holzlager', x: 1068, y: 534, workX: 980, workY: 544, hitRadius: 88 },
-      panelYard:  { id: 'panelYard', name: 'Plattenlager', x: 972, y: 604, workX: 890, workY: 590, hitRadius: 86 },
-      saw:        { id: 'saw', name: 'Sägerei', x: 796, y: 574, workX: 720, workY: 562, hitRadius: 90 },
-      drying:     { id: 'drying', name: 'Trocknung', x: 656, y: 424, workX: 642, workY: 474, hitRadius: 88 },
-      paintBooth: { id: 'paintBooth', name: 'Lackieranlage', x: 498, y: 454, workX: 568, workY: 482, hitRadius: 90 },
-      planer:     { id: 'planer', name: 'Hobelstation', x: 350, y: 506, workX: 438, workY: 520, hitRadius: 86 },
-      panelSaw:   { id: 'panelSaw', name: 'Plattenfräse', x: 384, y: 616, workX: 472, workY: 604, hitRadius: 88 },
-      workbench:  { id: 'workbench', name: 'Möbelwerkstatt', x: 610, y: 646, workX: 678, workY: 602, hitRadius: 94 }
+      lumberyard: { id: 'lumberyard', name: 'Holzlager', x: 1058, y: 502, workX: 974, workY: 520, hitRadius: 88 },
+      panelYard:  { id: 'panelYard', name: 'Plattenlager', x: 946, y: 574, workX: 868, workY: 566, hitRadius: 86 },
+      saw:        { id: 'saw', name: 'Sägerei', x: 778, y: 580, workX: 706, workY: 566, hitRadius: 90 },
+      drying:     { id: 'drying', name: 'Trocknung', x: 648, y: 414, workX: 636, workY: 468, hitRadius: 88 },
+      paintBooth: { id: 'paintBooth', name: 'Lackieranlage', x: 476, y: 444, workX: 548, workY: 474, hitRadius: 90 },
+      planer:     { id: 'planer', name: 'Hobelstation', x: 298, y: 504, workX: 384, workY: 518, hitRadius: 86 },
+      panelSaw:   { id: 'panelSaw', name: 'Plattenfräse', x: 408, y: 614, workX: 484, workY: 596, hitRadius: 88 },
+      workbench:  { id: 'workbench', name: 'Möbelwerkstatt', x: 626, y: 652, workX: 678, workY: 600, hitRadius: 94 }
     },
-    hub: { x: 656, y: 530 },
+    hub: { x: 636, y: 526 },
     strollSpots: [
-      { x: 606, y: 512 },
-      { x: 718, y: 518 },
-      { x: 558, y: 548 },
-      { x: 762, y: 500 },
-      { x: 668, y: 558 },
-      { x: 515, y: 522 },
-      { x: 816, y: 526 }
+      { x: 588, y: 512 },
+      { x: 704, y: 516 },
+      { x: 540, y: 546 },
+      { x: 748, y: 500 },
+      { x: 648, y: 556 },
+      { x: 492, y: 522 },
+      { x: 794, y: 524 }
     ],
-    furnitureDisplaySpot: { x: 488, y: 660 },
+    furnitureDisplaySpot: { x: 518, y: 662 },
     // Untere (vordere) Fahrspur: Lieferanten-Lastwagen
     truckOut: { x: 1192, y: 354 },
-    truckStopDelivery: { x: 918, y: 492 },
-    truckStopPickup: { x: 946, y: 478 },
+    truckStopDelivery: { x: 916, y: 486 },
+    truckStopPickup: { x: 944, y: 472 },
     // Obere (hintere) Fahrspur: Lieferwagen
     vanSpot: { x: 834, y: 386 },
     vanWorkSpot: { x: 758, y: 426 },
@@ -877,14 +869,7 @@ const WORKSHOP_LAYOUTS = {
       [1344, 520],
       [1344, 756],
       [0, 756]
-    ],
-    // In der grossen Halle bleiben alle bisherigen Maschinen sichtbar in den gelben Zonen
-    extraMachineSpots: {
-      saw: [{ x: 868, y: 638 }, { x: 740, y: 636 }],
-      drying: [{ x: 584, y: 474 }],
-      planer: [{ x: 266, y: 556 }],
-      workbench: [{ x: 710, y: 672 }, { x: 516, y: 576 }, { x: 474, y: 652 }]
-    }
+    ]
   }
 };
 
@@ -928,34 +913,6 @@ function getStation(stationId) {
 function getWorkshopSpeedMultiplier() {
   const ws = getWorkshopInfo();
   return 1 + (ws.speedBonusPct || 0) / 100;
-}
-
-function getExtraMachineDrawList() {
-  const layout = getCurrentLayout();
-  const spotsMap = layout.extraMachineSpots;
-  if (!spotsMap) return [];
-  const items = [];
-  for (const stationId of ['saw', 'drying', 'planer', 'workbench']) {
-    const curLvl = state.machines[stationId] || 1;
-    if (curLvl <= 1) continue;
-    const spots = spotsMap[stationId] || [];
-    const m = MACHINES[stationId];
-    // Vorherige freigeschaltete Maschinenstufen absteigend anzeigen
-    let spotIdx = 0;
-    for (let lvl = curLvl - 1; lvl >= 1 && spotIdx < spots.length; lvl--) {
-      const info = m.levels[lvl - 1];
-      if (!info) continue;
-      items.push({
-        stationId,
-        spriteKey: info.sprite,
-        x: spots[spotIdx].x,
-        y: spots[spotIdx].y,
-        scale: 0.78
-      });
-      spotIdx += 1;
-    }
-  }
-  return items;
 }
 
 // ==========================================================================
@@ -2960,14 +2917,20 @@ function buyBuilding(buildingId) {
   const st = getStation(buildingId);
   if (st) {
     upgradeAnims[buildingId] = {
-      oldKey: b.sprite,
+      oldKey: null,
       newKey: b.sprite,
       elapsed: 0,
-      duration: 0.95,
+      duration: 1.05,
       swapped: false,
-      title: b.name
+      title: b.name,
+      isNewBuilding: true
     };
-    spawnUpgradeDustBurst(st.x, st.y - 38, 18);
+    spawnUpgradeDustBurst(st.x, st.y - 38, 20);
+    spawnConfettiBurst(st.x, st.y - 78, 34, 110, 55);
+  }
+  hoveredStationId = null;
+  if (camera.zoom > getMinZoom() + 0.08) {
+    resetCameraView(true);
   }
 
   maybeInjectPanelOrder();
@@ -3436,6 +3399,7 @@ function buyMachineUpgrade(stationId) {
     title: next.name
   };
   spawnUpgradeDustBurst(st.x, st.y - 36, 16);
+  hoveredStationId = null;
 
   if (stationId === 'workbench' && next.level >= 4) {
     maybeInjectPanelOrder();
@@ -3658,6 +3622,10 @@ function upgradeWorkshop() {
     }
   }
 
+  // Eventuell laufende Stations-Upgrade-Animationen sauber abschliessen (keine alten Stufen-Reste)
+  upgradeAnims = {};
+  hoveredStationId = null;
+
   workshopTransition = {
     fromLevel,
     toLevel: nextWs.level,
@@ -3682,12 +3650,14 @@ function upgradeWorkshop() {
       w.y = newLayout.vanWorkSpot.y;
     } else if (w.assignedStation) {
       const targetSt = newLayout.stations[w.assignedStation];
-      if (w.state === 'walking') {
-        w.path = buildPathTo(w.x, w.y, targetSt.workX, targetSt.workY);
-      } else if (w.state === 'working') {
-        w.x = targetSt.workX;
-        w.y = targetSt.workY;
-        w.facing = targetSt.x >= w.x ? 1 : -1;
+      if (targetSt) {
+        if (w.state === 'walking') {
+          w.path = buildPathTo(w.x, w.y, targetSt.workX, targetSt.workY);
+        } else if (w.state === 'working') {
+          w.x = targetSt.workX;
+          w.y = targetSt.workY;
+          w.facing = targetSt.x >= w.x ? 1 : -1;
+        }
       }
     } else if (w.state === 'strolling') {
       const spot = newLayout.strollSpots[w.id % newLayout.strollSpots.length];
@@ -3695,8 +3665,9 @@ function upgradeWorkshop() {
     }
   }
 
-  // Anfangs-Staubwolken & Funken über dem gesamten Werkstattboden
+  // Anfangs-Staubwolken & Funken nur an vorhandenen (gekauften) Stationen
   for (const id of getActiveStationIds()) {
+    if (!isStationBuilt(id)) continue;
     const st = newLayout.stations[id];
     if (st) spawnUpgradeDustBurst(st.x, st.y - 35, 10);
   }
@@ -3926,24 +3897,42 @@ function updateWorkshopTransition(dt) {
   for (const w of workers) {
     if (w.state === 'working' && w.assignedStation) {
       const st = getStation(w.assignedStation);
-      w.x = st.workX;
-      w.y = st.workY;
+      if (st) {
+        w.x = st.workX;
+        w.y = st.workY;
+        w.facing = st.x >= w.x ? 1 : -1;
+      }
     }
   }
 
   if (tr.elapsed >= tr.duration) {
     workshopTransition = null;
+    const finalLayout = getCurrentLayout();
+    for (const w of workers) {
+      if (w.state === 'working' && w.assignedStation) {
+        const st = finalLayout.stations[w.assignedStation];
+        if (st) {
+          w.x = st.workX;
+          w.y = st.workY;
+          w.facing = st.x >= w.x ? 1 : -1;
+        }
+      }
+    }
   }
 }
 
 function updateStations(dt) {
   let changed = false;
 
-  // Upgrade-Bau-Animationen aktualisieren
+  // Upgrade- & Neubau-Animationen aktualisieren
   for (const stationId of Object.keys(upgradeAnims)) {
     const anim = upgradeAnims[stationId];
     anim.elapsed += dt;
     const st = getStation(stationId);
+    if (!st) {
+      delete upgradeAnims[stationId];
+      continue;
+    }
 
     if (anim.elapsed < 0.45 && Math.random() < dt * 28) {
       spawnParticle('dustCloud', st.x + (Math.random() - 0.5) * 75, st.y - 32 + (Math.random() - 0.5) * 35);
@@ -3951,7 +3940,10 @@ function updateStations(dt) {
 
     if (!anim.swapped && anim.elapsed >= 0.42) {
       anim.swapped = true;
-      spawnUpgradeDustBurst(st.x, st.y - 42, 14);
+      spawnUpgradeDustBurst(st.x, st.y - 42, anim.isNewBuilding ? 18 : 14);
+      if (anim.isNewBuilding) {
+        spawnConfettiBurst(st.x, st.y - 72, 48, 120, 60);
+      }
       addFloatingText(st.x, st.y - 120, `${anim.title}!`, '#ffe45c', 24);
       for (let i = 0; i < 20; i++) {
         spawnParticle('sparkle', st.x + (Math.random() - 0.5) * 110, st.y - 50 + (Math.random() - 0.5) * 60);
@@ -4376,7 +4368,7 @@ function spawnUpgradeDustBurst(x, y, count = 14) {
   }
 }
 
-function spawnConfettiBurst(cx, cy, count = 72) {
+function spawnConfettiBurst(cx, cy, count = 72, spreadX = 420, spreadY = 140) {
   const colors = ['#ff595e', '#ffca3a', '#8ac926', '#1982c4', '#ff924c', '#c77dff', '#ffffff'];
   for (let i = 0; i < count; i++) {
     const angle = -Math.PI * 0.5 + (Math.random() - 0.5) * Math.PI * 1.45;
@@ -4384,8 +4376,8 @@ function spawnConfettiBurst(cx, cy, count = 72) {
     const life = 1.9 + Math.random() * 1.2;
     particles.push({
       type: 'confetti',
-      x: cx + (Math.random() - 0.5) * 420,
-      y: cy + (Math.random() - 0.5) * 140,
+      x: cx + (Math.random() - 0.5) * spreadX,
+      y: cy + (Math.random() - 0.5) * spreadY,
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed - 60,
       g: 175,
@@ -4794,6 +4786,7 @@ function drawFloorHighlights(time) {
   const guided = getGuidedStationId();
 
   for (const id of getActiveStationIds()) {
+    if (!isStationBuilt(id)) continue;
     const st = getStation(id);
     if (!st) continue;
     const isHovered = hoveredStationId === id;
@@ -4862,60 +4855,26 @@ function drawSpriteAnchored(spriteKey, x, y, opts = {}) {
 }
 
 function drawStationSprite(stationId, time) {
+  // Nicht gekaufte Anlagen/Maschinen bleiben vollständig unsichtbar (v0.10)
+  if (!isStationBuilt(stationId)) return;
   const st = getStation(stationId);
   if (!st) return;
   const job = state.stationJobs[stationId];
   const anim = upgradeAnims[stationId];
 
-  // --- UNGEBAUTER BAUPLATZ (Plattenlager, Plattenfräse, Lackieranlage ab St. 2) ---
-  if (!isStationBuilt(stationId)) {
-    const b = BUILDINGS[stationId];
-    const canAfford = b && state.money >= b.cost;
-    ctx.save();
-    ctx.fillStyle = canAfford ? 'rgba(255, 242, 178, 0.30)' : 'rgba(245, 232, 200, 0.22)';
-    ctx.strokeStyle = canAfford ? 'rgba(210, 145, 24, 0.85)' : 'rgba(110, 68, 28, 0.55)';
-    ctx.lineWidth = 2.8;
-    ctx.setLineDash([8, 6]);
-    ctx.beginPath();
-    ctx.ellipse(st.x, st.y + 2, 72, 28, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.restore();
-
-    drawSpriteAnchored(b ? b.sprite : 'plattenlager', st.x, st.y, {
-      alpha: 0.34,
-      shadowAlpha: 0.14
-    });
-
-    // Schloss-Medaillon in der Mitte des Bauplatzes
-    const lockY = st.y - 54 + Math.sin(time * 3 + st.x * 0.01) * 2;
-    ctx.save();
-    ctx.fillStyle = canAfford ? 'rgba(255, 245, 196, 0.95)' : 'rgba(242, 230, 204, 0.92)';
-    ctx.strokeStyle = canAfford ? '#c27e10' : '#6e4521';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(st.x, lockY, 18, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.font = '18px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('🔒', st.x, lockY + 1);
-    ctx.restore();
-    return;
-  }
-
   // --- PLATTENLAGER (GEBAUT) ---
   if (stationId === 'panelYard') {
+    if (anim && anim.isNewBuilding && !anim.swapped) {
+      return;
+    }
     const popBoost = panelPilePop > 0 ? Math.sin(panelPilePop * Math.PI) * 0.12 : 0;
     let scaleX = 1 + popBoost;
     let scaleY = 1 + popBoost;
     if (anim) {
-      const p = Math.min(1, anim.elapsed / anim.duration);
-      const elastic = 1 + Math.sin(p * Math.PI) * 0.18 * (1 - p * 0.5) - (1 - p) * 0.25;
-      scaleX = elastic;
-      scaleY = elastic;
+      const p = Math.min(1, Math.max(0, (anim.elapsed - 0.42) / Math.max(0.1, anim.duration - 0.42)));
+      const elastic = 1 + Math.sin(p * Math.PI) * 0.18 * (1 - p * 0.5) - (1 - p) * 0.34;
+      scaleX = Math.max(0.2, elastic);
+      scaleY = Math.max(0.2, elastic);
     }
     drawSpriteAnchored('plattenlager', st.x, st.y, { scaleX, scaleY });
     const visualPanels = Math.max(0, getItemCount('panels') - getInFlightDeliveryPanels());
@@ -4997,6 +4956,9 @@ function drawStationSprite(stationId, time) {
   let rot = 0;
 
   if (anim) {
+    if (anim.isNewBuilding && !anim.swapped) {
+      return;
+    }
     spriteKey = anim.swapped ? anim.newKey : anim.oldKey;
     if (!anim.swapped) {
       const p = Math.min(1, anim.elapsed / 0.42);
@@ -5004,11 +4966,11 @@ function drawStationSprite(stationId, time) {
       scaleY = 1 - p * 0.16;
       rot = Math.sin(anim.elapsed * 40) * 0.04;
     } else {
-      const p = Math.min(1, (anim.elapsed - 0.42) / (anim.duration - 0.42));
-      // Elastisches Aufploppen der neuen Maschine
-      const elastic = 1 + Math.sin(p * Math.PI) * 0.16 * (1 - p * 0.5) - (1 - p) * 0.26;
-      scaleX = elastic;
-      scaleY = elastic;
+      const p = Math.min(1, Math.max(0, (anim.elapsed - 0.42) / Math.max(0.1, anim.duration - 0.42)));
+      // Elastisches Aufploppen der neuen Maschine / Anlage
+      const elastic = 1 + Math.sin(p * Math.PI) * 0.16 * (1 - p * 0.5) - (1 - p) * (anim.isNewBuilding ? 0.34 : 0.26);
+      scaleX = Math.max(0.2, elastic);
+      scaleY = Math.max(0.2, elastic);
     }
   } else if (job && (job.phase === 'working' || job.phase === 'drying')) {
     // Lebendiges leichtes Arbeiten der Maschine
@@ -5225,20 +5187,19 @@ function drawSpeechBubble(x, y, spriteKey, time, phaseOffset = 0, woodId = null,
 
 function drawStationOverlays(time) {
   for (const id of getActiveStationIds()) {
+    if (!isStationBuilt(id)) continue;
+    const anim = upgradeAnims[id];
+    if (anim && anim.isNewBuilding && !anim.swapped) continue;
     const st = getStation(id);
     if (!st) continue;
-    const built = isStationBuilt(id);
-    const bInfo = BUILDINGS[id] || null;
     const lvl = state.machines[id] || 1;
     const spriteKey = getStationSpriteKey(id);
     const sz = getSpriteDrawSize(spriteKey);
     const topY = st.y - sz.h * sz.anchorY;
 
-    // --- NAMENSSCHILD UNTER DER STATION / DEM BAUPLATZ ---
+    // --- NAMENSSCHILD UNTER DER STATION ---
     let labelText = '';
-    if (!built && bInfo) {
-      labelText = `🔒 ${bInfo.name} · ${bInfo.cost} CHF`;
-    } else if (MACHINES[id]) {
+    if (MACHINES[id]) {
       labelText = `${st.name} · St.${lvl}`;
     } else if (id === 'lumberyard') {
       labelText = `${st.name} (${getItemCount('logs')})`;
@@ -5252,14 +5213,8 @@ function drawStationOverlays(time) {
     ctx.font = 'bold 13.5px Trebuchet MS, sans-serif';
     const tw = ctx.measureText(labelText).width + 20;
     const ly = st.y + 14;
-    if (!built) {
-      const canAfford = bInfo && state.money >= bInfo.cost;
-      ctx.fillStyle = canAfford ? 'rgba(130, 74, 12, 0.90)' : 'rgba(72, 46, 24, 0.80)';
-      ctx.strokeStyle = canAfford ? '#ffe074' : '#c9aa76';
-    } else {
-      ctx.fillStyle = 'rgba(72, 38, 14, 0.88)';
-      ctx.strokeStyle = '#e7bd75';
-    }
+    ctx.fillStyle = 'rgba(72, 38, 14, 0.88)';
+    ctx.strokeStyle = '#e7bd75';
     ctx.lineWidth = 1.8;
     drawRoundedRect(st.x - tw * 0.5, ly, tw, 23, 11.5);
     ctx.fill();
@@ -5269,8 +5224,6 @@ function drawStationOverlays(time) {
     ctx.textAlign = 'center';
     ctx.fillText(labelText, st.x, ly + 16);
     ctx.restore();
-
-    if (!built) continue;
 
     // --- FORTSCHRITTSBALKEN & SPRECHBLASE ÜBER DER AKTIVEN STATION ---
     const job = state.stationJobs[id];
@@ -5468,20 +5421,9 @@ function render(time) {
   const drawables = [];
 
   for (const id of getActiveStationIds()) {
+    if (!isStationBuilt(id)) continue;
     const st = getStation(id);
     if (st) drawables.push({ y: st.y, draw: () => drawStationSprite(id, time) });
-  }
-
-  // Bei grösserer Werkstatt (Stufe 2/3): alle freigeschalteten Vorgänger-Maschinen ebenfalls sichtbar
-  for (const ex of getExtraMachineDrawList()) {
-    drawables.push({
-      y: ex.y,
-      draw: () => drawSpriteAnchored(ex.spriteKey, ex.x, ex.y, {
-        scaleX: ex.scale,
-        scaleY: ex.scale,
-        shadowAlpha: 0.28
-      })
-    });
   }
 
   // Fertiges Möbelstück als Deko-Vorschau neben der Möbelwerkstatt, wenn Bestand > 0
@@ -5825,7 +5767,13 @@ function updateHud() {
   const cncCount = getItemCount('cncParts');
   const panelFurnCount = getTotalPanelFurnitureCount();
   const totalLacq = getTotalLacqueredCount();
-  const showPanelSlots = state.workshopLevel >= 2 || panelCount > 0 || cutCount > 0 || cncCount > 0 || panelFurnCount > 0;
+  const showPanelSlots =
+    state.buildings.panelYard ||
+    state.buildings.panelSaw ||
+    panelCount > 0 ||
+    cutCount > 0 ||
+    cncCount > 0 ||
+    panelFurnCount > 0;
 
   if (elInvPanels) elInvPanels.textContent = panelCount;
   if (elInvPanelCuts) elInvPanelCuts.textContent = cutCount;
@@ -6096,6 +6044,10 @@ function safeRefreshOpenModal(allowedTypes = null) {
 }
 
 function openStationModal(stationId, tab = null) {
+  if (BUILDINGS[stationId] && !isStationBuilt(stationId)) {
+    openNamedModal('shop', { scrollToId: 'shop-section-buildings' });
+    return;
+  }
   cancelActiveGestures();
   openModal = { type: 'station', stationId, selectedWood: null, tab: tab || 'massiv' };
   renderModal();
@@ -6231,57 +6183,9 @@ function renderWoodBadgeHtml(woodId, extraClass = '') {
 }
 
 function renderStationModal(stationId) {
-  // --- BAUPLATZ (NOCH NICHT GEKAUFTE ANLAGE AB WERKSTATT-STUFE 2) ---
+  // Nicht gekaufte Anlagen werden nur über den Shop gekauft (v0.10)
   if (BUILDINGS[stationId] && !isStationBuilt(stationId)) {
-    const b = BUILDINGS[stationId];
-    const wsOk = state.workshopLevel >= b.reqWorkshop;
-    const canBuy = wsOk && state.money >= b.cost;
-
-    elModalTitle.textContent = `Bauplatz – ${b.name}`;
-    elModalSub.textContent = 'Kaufe diese Anlage, um sie auf deinem Werkstattboden aufzubauen!';
-
-    const card = document.createElement('div');
-    card.className = `game-card ${!wsOk ? 'locked' : (canBuy ? 'ready' : '')}`;
-    card.innerHTML = `
-      <div class="card-media" style="height: 132px;">
-        <img src="${ASSET_FILES[b.sprite]}" alt="${b.name}">
-        ${!wsOk ? '<div class="wood-lock-overlay" aria-hidden="true">🔒</div>' : ''}
-      </div>
-      <div>
-        <div class="card-top">
-          <h3 class="card-title">🔒 ${b.name}</h3>
-          <span class="card-badge ${!wsOk ? 'lock' : ''}">${b.cost} CHF</span>
-        </div>
-        <p class="card-desc">${b.desc}</p>
-      </div>
-      <div class="bauplatz-notice">
-        <span>🏗️</span>
-        <span>${!wsOk ? `Frei ab Werkstatt-Stufe ${b.reqWorkshop}.` : (canBuy ? `Genug Geld vorhanden (${state.money} CHF) – bereit zum Bauen!` : `Du hast ${state.money} CHF – es fehlen noch ${b.cost - state.money} CHF.`)}</span>
-      </div>
-    `;
-
-    const row = document.createElement('div');
-    row.className = 'modal-btn-row';
-
-    const buyBtn = document.createElement('button');
-    buyBtn.type = 'button';
-    buyBtn.className = 'modal-btn btn-green';
-    buyBtn.disabled = !canBuy;
-    buyBtn.textContent = !wsOk
-      ? `🔒 ab Werkstatt-Stufe ${b.reqWorkshop}`
-      : `${b.name} bauen (${b.cost} CHF)`;
-    buyBtn.onclick = () => buyBuilding(b.id);
-    row.appendChild(buyBtn);
-
-    const shopBtn = document.createElement('button');
-    shopBtn.type = 'button';
-    shopBtn.className = 'modal-btn btn-blue';
-    shopBtn.textContent = 'Alle Anlagen im Shop →';
-    shopBtn.onclick = () => openNamedModal('shop');
-    row.appendChild(shopBtn);
-
-    card.appendChild(row);
-    elModalBody.appendChild(card);
+    openNamedModal('shop', { scrollToId: 'shop-section-buildings' });
     return;
   }
 
@@ -6423,8 +6327,10 @@ function renderStationModal(stationId) {
       const buyHint = document.createElement('button');
       buyHint.type = 'button';
       buyHint.className = 'modal-btn btn-amber';
-      buyHint.textContent = isStationBuilt('panelYard') ? 'Platten kaufen öffnen →' : 'Plattenlager bauen (1500 CHF) →';
-      buyHint.onclick = () => openStationModal('panelYard');
+      buyHint.textContent = isStationBuilt('panelYard') ? 'Platten kaufen öffnen →' : 'Plattenlager im Shop kaufen (1500 CHF) →';
+      buyHint.onclick = () => isStationBuilt('panelYard')
+        ? openStationModal('panelYard')
+        : openNamedModal('shop', { scrollToId: 'shop-section-buildings' });
       elModalBody.appendChild(buyHint);
     } else if (cutsAvail > 0) {
       const cncHint = document.createElement('button');
@@ -7466,6 +7372,7 @@ function renderShopModal() {
   // 3. KATEGORIE «ANLAGEN & ERWEITERUNGEN» (PLATTENMATERIAL & LACKIERANLAGE)
   // ------------------------------------------------------------------------
   const bldHeader = document.createElement('div');
+  bldHeader.id = 'shop-section-buildings';
   bldHeader.className = 'shop-section-header';
   const builtCount = BUILDING_IDS.filter(id => state.buildings[id]).length;
   bldHeader.innerHTML = `
@@ -8827,6 +8734,7 @@ function findStationAt(wx, wy) {
   let best = null;
   let bestDist = Infinity;
   for (const id of getActiveStationIds()) {
+    if (!isStationBuilt(id)) continue;
     const st = getStation(id);
     if (!st) continue;
     const sz = getSpriteDrawSize(getStationSpriteKey(id));
@@ -8835,18 +8743,6 @@ function findStationAt(wx, wy) {
     const d = Math.hypot(wx - st.x, (wy - cy) * 1.05);
     if (d <= st.hitRadius && d < bestDist) {
       best = id;
-      bestDist = d;
-    }
-  }
-  if (best) return best;
-
-  // Auch sichtbare Zweit-Maschinen (Stufe 2/3) sind antippbar
-  for (const ex of getExtraMachineDrawList()) {
-    const sz = getSpriteDrawSize(ex.spriteKey);
-    const cy = ex.y - sz.h * ex.scale * 0.36;
-    const d = Math.hypot(wx - ex.x, (wy - cy) * 1.05);
-    if (d <= 68 && d < bestDist) {
-      best = ex.stationId;
       bestDist = d;
     }
   }
