@@ -3548,3 +3548,6 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 #top-hud { margin-top: calc(env(safe-area-inset-top, 0px) + 26px) !important; }
 .bottom-bar { bottom: calc(env(safe-area-inset-bottom, 0px) + 26px) !important; }
 .hud-right, .menu-audio, #menu-audio { margin-top: 18px; }
+
+.bottom-bar .action-btn { flex: 0 1 auto; }
+@media (max-width: 900px) { .bottom-bar .action-btn { flex: 1 1 0; } }
