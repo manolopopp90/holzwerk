@@ -3528,3 +3528,14 @@ html, body {
   .menu-big-text strong { font-size: 20px; }
   .menu-card { max-height: calc(100vh - 156px); }
 }
+
+/* Fix Tablet: Unterleiste darf nie über den Rand hinausragen */
+.bottom-bar { box-sizing: border-box; max-width: calc(100vw - 16px); overflow: hidden; }
+.bottom-bar .action-btn { flex: 0 1 170px; min-width: 0; }
+.bottom-bar .btn-label { min-width: 0; overflow: hidden; }
+.bottom-bar .btn-label strong, .bottom-bar .btn-label small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+@media (max-width: 900px) {
+  .bottom-bar { width: calc(100vw - 16px); gap: 6px; padding: 5px 6px; }
+  .bottom-bar .action-btn { flex: 1 1 0; padding: 6px 8px; gap: 6px; }
+}
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
