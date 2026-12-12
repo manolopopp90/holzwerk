@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Holzwerk – Schreinerspiel</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="game-shell">
+    <!-- Ladebildschirm für alle Bilder aus assets/ -->
+    <div id="loading-screen" class="loading-screen" role="status" aria-live="polite">
+      <div class="loading-card wood-panel">
+        <div class="loading-inner">
+          <h1 class="loading-title">Holzwerk</h1>
+          <p class="loading-subtitle">Die Schreinerei wird vorbereitet…</p>
+          <div class="loading-track">
+            <div id="loading-fill" class="loading-fill" style="width: 0%"></div>
+          </div>
+          <div id="loading-text" class="loading-text">0%</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Haupt-Canvas (Innenansicht der Schreinerei) -->
+    <canvas id="game-canvas" width="1344" height="756" aria-label="Holzwerk Schreinerei"></canvas>
+
+    <!-- Oberes HUD: Geld, Level/XP, Lagerbestand -->
+    <header id="top-hud" class="wood-bar">
+      <div class="hud-left">
+        <div id="money-pill" class="hud-pill money-pill" title="Dein Geld in Schweizer Franken">
+          <span class="icon-badge coin-icon" aria-hidden="true">
+            <svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="12" fill="#f6c431" stroke="#b57407" stroke-width="2.5"/><circle cx="14" cy="14" r="8.5" fill="none" stroke="#ffe787" stroke-width="1.5"/><text x="14" y="18.5" text-anchor="middle" font-size="11" font-weight="900" fill="#8a5200">Fr</text></svg>
+          </span>
+          <span id="hud-money" class="hud-value">200</span>
+          <span class="hud-unit">CHF</span>
+        </div>
+
+        <div id="level-pill" class="hud-pill level-pill" title="Level und Erfahrung">
+          <div class="level-star">
+            <svg viewBox="0 0 32 32"><polygon points="16,2 20.5,11 30,12.3 23,19 24.8,29 16,24.2 7.2,29 9,19 2,12.3 11.5,11" fill="#ffd43b" stroke="#b56c00" stroke-width="2" stroke-linejoin="round"/></svg>
+            <span id="hud-level">1</span>
+          </div>
+          <div class="xp-wrap">
+            <div class="xp-label"><span>Stufe</span> <span id="hud-xp-text">0 / 100 XP</span></div>
+            <div class="xp-track"><div id="hud-xp-fill" class="xp-fill" style="width: 0%"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lagerbestand -->
+      <div id="inventory-bar" class="inventory-bar" aria-label="Lagerbestand">
+        <button type="button" class="inv-slot" data-item="logs" title="Baumstämme im Holzlager (Fichte, Eiche, Nussbaum)">
+          <span class="inv-svg" aria-hidden="true">
+            <img id="inv-img-logs" src="assets/stamm.png" class="inv-img" alt="">
+          </span>
+          <span class="inv-info">
+            <span class="inv-top-row">
+              <span class="inv-name">Stamm</span>
+              <strong id="inv-logs" class="inv-count">0</strong>
+            </span>
+            <span id="inv-dots-logs" class="inv-wood-dots"></span>
+          </span>
+        </button>
+
+        <button type="button" class="inv-slot inv-slot-rough" data-item="rough" title="Klotzbretter (frisch gesägt)">
+          <span class="inv-svg" aria-hidden="true">
+            <img id="inv-img-rough" src="assets/brett_fichte.png" class="inv-img" alt="">
+          </span>
+          <span class="inv-info">
+            <span class="inv-top-row">
+              <span class="inv-name">Klotzbr.</span>
+              <strong id="inv-rough" class="inv-count">0</strong>
+            </span>
+            <span id="inv-dots-rough" class="inv-wood-dots"></span>
+          </span>
+        </button>
+
+        <button type="button" class="inv-slot inv-slot-dried" data-item="dried" title="Getrocknete Bretter">
+          <span class="inv-svg" aria-hidden="true">
+            <img id="inv-img-dried" src="assets/brett_fichte.png" class="inv-img" alt="">
+            <span class="inv-stage-mark" aria-hidden="true">☀</span>
+          </span>
+          <span class="inv-info">
+            <span class="inv-top-row">
+              <span class="inv-name">Trocken</span>
+              <strong id="inv-dried" class="inv-count">0</strong>
+            </span>
+            <span id="inv-dots-dried" class="inv-wood-dots"></span>
+          </span>
+        </button>
+
+        <button type="button" class="inv-slot inv-slot-planed" data-item="planed" title="Gehobelte Bretter (glatt und bereit für Möbel)">
+          <span class="inv-svg" aria-hidden="true">
+            <img id="inv-img-planed" src="assets/brett_fichte.png" class="inv-img" alt="">
+            <span class="inv-stage-mark inv-stage-sparkle" aria-hidden="true">✦</span>
+          </span>
+          <span class="inv-info">
+            <span class="inv-top-row">
+              <span class="inv-name">Gehobelt</span>
+              <strong id="inv-planed" class="inv-count">0</strong>
+            </span>
+            <span id="inv-dots-planed" class="inv-wood-dots"></span>
+          </span>
+        </button>
+
+        <button type="button" id="inv-slot-panels" class="inv-slot inv-slot-panel hidden" data-item="panels" title="Plattenpakete im Plattenlager">
+          <span class="inv-svg" aria-hidden="true">
+            <img src="assets/platten.png" class="inv-img" alt="">
+          </span>
+          <span class="inv-info">
+            <span class="inv-top-row">
+              <span class="inv-name">Platten</span>
+              <strong id="inv-panels" class="inv-count">0</strong>
+            </span>
+            <span class="inv-panel-sub">Lager</span>
+          </span>
+        </button>
+
+        <button type="button" id="inv-slot-panelCuts" class="inv-slot inv-slot-panel hidden" data-item="panelCuts" title="Zuschnitte aus der Plattenfräse">
+          <span class="inv-svg" aria-hidden="true">
+            <img src="assets/platten.png" class="inv-img" alt="">
+            <span class="inv-stage-mark inv-stage-cut" aria-hidden="true">✂</span>
+          </span>
+          <span class="inv-info">
+            <span class="inv-top-row">
+              <span class="inv-name">Zuschn.</span>
+              <strong id="inv-panelCuts" class="inv-count">0</strong>
+            </span>
+            <span class="inv-panel-sub">Fräse</span>
+          </span>
+        </button>
+
+        <button type="button" id="inv-slot-cncParts" class="inv-slot inv-slot-panel hidden" data-item="cncParts" title="CNC-bearbeitete Teile für Plattenmöbel">
+          <span class="inv-svg" aria-hidden="true">
+            <img src="assets/platten.png" class="inv-img" alt="">
+            <span class="inv-stage-mark inv-stage-cnc" aria-hidden="true">⚙</span>
+          </span>
+          <span class="inv-info">
+            <span class="inv-top-row">
+              <span class="inv-name">CNC-Teile</span>
+              <strong id="inv-cncParts" class="inv-count">0</strong>
+            </span>
+            <span class="inv-panel-sub">CNC</span>
+          </span>
+        </button>
+
+        <button type="button" id="inv-slot-leim" class="inv-slot inv-slot-supply" data-item="leim" title="Holzleim – im Shop unter Material nachbestellen">
+          <span class="inv-svg" aria-hidden="true">
+            <img src="assets/mat_leim.png" class="inv-img" alt="">
+          </span>
+          <span class="inv-info">
+            <span class="inv-top-row">
+              <span class="inv-name">Leim</span>
+              <strong id="inv-leim" class="inv-count">20</strong>
+            </span>
+            <span class="inv-supply-sub">Mat.</span>
+          </span>
+        </button>
+
+        <button type="button" id="inv-slot-schrauben" class="inv-slot inv-slot-supply" data-item="schrauben" title="Holzschrauben – im Shop unter Material nachbestellen">
+          <span class="inv-svg" aria-hidden="true">
+            <img src="assets/mat_schrauben.png" class="inv-img" alt="">
+          </span>
+          <span class="inv-info">
+            <span class="inv-top-row">
+              <span class="inv-name">Schr.</span>
+              <strong id="inv-schrauben" class="inv-count">40</strong>
+            </span>
+            <span class="inv-supply-sub">Mat.</span>
+          </span>
+        </button>
+
+        <button type="button" id="inv-slot-duebel" class="inv-slot inv-slot-supply" data-item="duebel" title="Holzdübel – im Shop unter Material nachbestellen">
+          <span class="inv-svg" aria-hidden="true">
+            <img src="assets/mat_duebel.png" class="inv-img" alt="">
+          </span>
+          <span class="inv-info">
+            <span class="inv-top-row">
+              <span class="inv-name">Dübel</span>
+              <strong id="inv-duebel" class="inv-count">30</strong>
+            </span>
+            <span class="inv-supply-sub">Mat.</span>
+          </span>
+        </button>
+
+        <button type="button" id="btn-furniture-stock" class="inv-slot inv-slot-clickable" data-item="furniture" title="Fertige Möbel anzeigen">
+          <span class="inv-svg" aria-hidden="true">
+            <img id="inv-img-furniture" src="assets/moebel_hocker.png" class="inv-img" alt="">
+          </span>
+          <span class="inv-info">
+            <span class="inv-top-row">
+              <span class="inv-name">Möbel</span>
+              <strong id="inv-furniture" class="inv-count">0</strong>
+            </span>
+            <span id="inv-dots-furniture" class="inv-wood-dots"></span>
+          </span>
+        </button>
+      </div>
+
+      <!-- Rechte Mini-Werkzeuge: Ton & Hilfe -->
+      <div class="hud-right">
+        <button type="button" id="btn-sound" class="icon-btn" title="Ton an/aus" aria-label="Ton an oder aus">
+          <svg id="icon-sound-on" viewBox="0 0 28 28"><path d="M5 11 H10 L16 6 V22 L10 17 H5 Z" fill="#fff3d6" stroke="#5a3112" stroke-width="2" stroke-linejoin="round"/><path d="M19.5 10 C21.5 12 21.5 16 19.5 18" fill="none" stroke="#fff3d6" stroke-width="2.2" stroke-linecap="round"/><path d="M22.5 7.5 C26 11 26 17 22.5 20.5" fill="none" stroke="#fff3d6" stroke-width="2.2" stroke-linecap="round"/></svg>
+          <svg id="icon-sound-off" viewBox="0 0 28 28" class="hidden"><path d="M5 11 H10 L16 6 V22 L10 17 H5 Z" fill="#e6cbb0" stroke="#5a3112" stroke-width="2" stroke-linejoin="round"/><line x1="19" y1="10" x2="25" y2="18" stroke="#ff7675" stroke-width="2.6" stroke-linecap="round"/><line x1="25" y1="10" x2="19" y2="18" stroke="#ff7675" stroke-width="2.6" stroke-linecap="round"/></svg>
+        </button>
+        <button type="button" id="btn-help" class="icon-btn" title="Spielhilfe & Neustart" aria-label="Spielhilfe und Einstellungen">
+          <svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="11" fill="none" stroke="#fff3d6" stroke-width="2.2"/><text x="14" y="19.5" text-anchor="middle" font-size="16" font-weight="900" fill="#fff3d6">?</text></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Live-Leiste «Unterwegs» (Bestellungen & Kunden-Auslieferungen) -->
+    <div id="transit-bar" class="transit-bar hidden" aria-live="polite">
+      <button type="button" id="btn-transit-incoming" class="transit-pill transit-incoming hidden" title="Laufende Material- und Holzbestellungen anzeigen">
+        <img src="assets/lastwagen.png" class="transit-pill-img" alt="">
+        <span class="transit-pill-text">
+          <strong id="transit-incoming-title">Unterwegs (0)</strong>
+          <small id="transit-incoming-sub">Kommt gleich…</small>
+        </span>
+      </button>
+      <button type="button" id="btn-transit-outgoing" class="transit-pill transit-outgoing hidden" title="Laufende Kunden-Auslieferungen anzeigen">
+        <img src="assets/lieferwagen.png" class="transit-pill-img" alt="">
+        <span class="transit-pill-text">
+          <strong id="transit-outgoing-title">Auslieferung (0)</strong>
+          <small id="transit-outgoing-sub">Unterwegs…</small>
+        </span>
+      </button>
+    </div>
+
+    <!-- Kurze Hinweis-Leiste / Toast -->
+    <div id="toast-container" aria-live="polite"></div>
+
+    <!-- Hilfsbanner für den Start (verschwindet automatisch nach ersten Aufträgen) -->
+    <div id="hint-banner" class="hint-banner hidden">
+      <span id="hint-text">Tipp: Kaufe zuerst einen Stamm und tippe dann auf die Sägerei!</span>
+    </div>
+
+    <!-- Fliegende Münzen-Ebene -->
+    <div id="fx-overlay" aria-hidden="true"></div>
+
+    <!-- Unteres Bedienfeld (Touch-first, grosse Buttons >= 56px) -->
+    <footer id="bottom-bar" class="wood-bar bottom-bar">
+      <button type="button" id="btn-buy-log" class="action-btn btn-amber">
+        <span class="btn-icon" aria-hidden="true">
+          <img src="assets/stamm.png" class="btn-img" alt="">
+        </span>
+        <span class="btn-label">
+          <strong>Stamm kaufen</strong>
+          <small id="btn-buy-log-sub">ab 50 CHF</small>
+        </span>
+      </button>
+
+      <button type="button" id="btn-buy-panel" class="action-btn btn-teal hidden">
+        <span class="btn-icon" aria-hidden="true">
+          <img src="assets/platten.png" class="btn-img" alt="">
+        </span>
+        <span class="btn-label">
+          <strong>Platten kaufen</strong>
+          <small id="btn-buy-panel-sub">120 CHF</small>
+        </span>
+      </button>
+
+      <button type="button" id="btn-orders" class="action-btn btn-green">
+        <span class="btn-icon" aria-hidden="true">
+          <svg viewBox="0 0 32 32"><rect x="6" y="5" width="20" height="23" rx="3" fill="#fff6df" stroke="#5a3112" stroke-width="2.2"/><rect x="11" y="2" width="10" height="5" rx="2" fill="#c9853b" stroke="#5a3112" stroke-width="2"/><line x1="10" y1="12" x2="22" y2="12" stroke="#7d4f22" stroke-width="2.2" stroke-linecap="round"/><line x1="10" y1="17" x2="22" y2="17" stroke="#7d4f22" stroke-width="2.2" stroke-linecap="round"/><line x1="10" y1="22" x2="17" y2="22" stroke="#7d4f22" stroke-width="2.2" stroke-linecap="round"/></svg>
+        </span>
+        <span class="btn-label">
+          <strong>Aufträge</strong>
+          <small id="btn-orders-sub">3 offen</small>
+        </span>
+        <span id="badge-orders" class="btn-badge hidden">0</span>
+      </button>
+
+      <button type="button" id="btn-shop" class="action-btn btn-blue">
+        <span class="btn-icon" aria-hidden="true">
+          <svg viewBox="0 0 32 32"><path d="M22 6 C18 6 15 9 15 13 L6 22 C5 23 5 25 6 26 C7 27 9 27 10 26 L19 17 C23 17 26 14 26 10 C26 9 25.8 8 25.4 7.3 L22 10.7 L19.3 8 L22.7 4.6 C22.5 6 22 6 22 6 Z" fill="#e6eef7" stroke="#2d4c6b" stroke-width="2" stroke-linejoin="round"/></svg>
+        </span>
+        <span class="btn-label">
+          <strong>Shop</strong>
+          <small id="btn-shop-sub">Werkstatt &amp; Team</small>
+        </span>
+        <span id="badge-shop" class="btn-badge hidden">!</span>
+      </button>
+    </footer>
+
+    <!-- Modal-Overlay für Stationen, Aufträge, Shop, Möbelbestand, Hilfe -->
+    <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div id="modal-panel" class="modal-panel wood-panel">
+        <div class="modal-header">
+          <div class="modal-title-wrap">
+            <h2 id="modal-title">Station</h2>
+            <p id="modal-subtitle" class="modal-subtitle"></p>
+          </div>
+          <button type="button" id="modal-close" class="close-btn" aria-label="Schliessen">✕</button>
+        </div>
+        <div id="modal-body" class="modal-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
