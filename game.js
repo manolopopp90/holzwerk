@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Holzwerk – Schreinerspiel (v0.6 – Fehler Aufträge, Kleinmaterial, Lieferzeiten, Auslieferung)
+   Holzwerk – Schreinerspiel (v0.7 – Namen, Fahrzeuge, Verkauf ohne Auftrag)
    Reines HTML5 + Canvas 2D, offline, Touch-first, isometrische Werkstatt
    ========================================================================== */
 
@@ -19,6 +19,8 @@ const DELIVERY_BASE_TIME = {
 };
 const CUSTOMER_DELIVERY_BASE_TIME = 40;
 const SUPPLY_LOW_THRESHOLD = 10;
+const WORKER_NAME_MAX_LEN = 14;
+const DIRECT_SALE_FACTOR = 0.60;
 
 const STORAGE_KEY = 'holzwerk_spielstand_v1';
 
@@ -105,8 +107,8 @@ const SPRITE_CONFIG = {
   ma_jung_w: { targetH: 114, anchorY: 0.93, shadowW: 48, shadowH: 18 },
   ma_meister_m: { targetH: 118, anchorY: 0.93, shadowW: 50, shadowH: 19 },
   ma_meister_w: { targetH: 118, anchorY: 0.93, shadowW: 50, shadowH: 19 },
-  lastwagen: { targetH: 172, anchorY: 0.84, shadowW: 170, shadowH: 54 },
-  lieferwagen: { targetH: 154, anchorY: 0.84, shadowW: 158, shadowH: 48 },
+  lastwagen: { targetH: 156, anchorY: 0.84, shadowW: 158, shadowH: 48 },
+  lieferwagen: { targetH: 136, anchorY: 0.84, shadowW: 146, shadowH: 44 },
   moebel_schneidebrett: { targetH: 58, anchorY: 0.88, shadowW: 48, shadowH: 16 },
   moebel_vogelhaus: { targetH: 68, anchorY: 0.88, shadowW: 46, shadowH: 16 },
   moebel_hocker: { targetH: 64, anchorY: 0.88, shadowW: 46, shadowH: 16 },
@@ -322,6 +324,14 @@ const CH_FIRST_NAMES = {
   w: ['Lena', 'Nina', 'Sina', 'Rahel', 'Laura', 'Lea', 'Selina', 'Nadine', 'Noemi', 'Céline', 'Flavia', 'Aline', 'Mirjam', 'Sarina', 'Jana', 'Elena'],
   m: ['Reto', 'Lukas', 'Beat', 'Andrin', 'Fabian', 'Sandro', 'Nico', 'Severin', 'Simon', 'Marc', 'Janik', 'Timo', 'Cédric', 'Flurin', 'Dario', 'Gian']
 };
+
+function escapeHtml(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
 
 function getWorkerTypeInfo(typeId) {
   return WORKER_TYPES[typeId] || WORKER_TYPES.jung;
@@ -727,35 +737,37 @@ const ALL_JOB_STATION_IDS = ['saw', 'drying', 'planer', 'workbench', 'panelSaw',
 const WORKSHOP_LAYOUTS = {
   1: {
     stations: {
-      lumberyard: { id: 'lumberyard', name: 'Holzlager', x: 975, y: 500, workX: 892, workY: 516, hitRadius: 84 },
-      saw:        { id: 'saw', name: 'Sägerei', x: 810, y: 585, workX: 734, workY: 594, hitRadius: 88 },
-      drying:     { id: 'drying', name: 'Trocknung', x: 595, y: 452, workX: 658, workY: 472, hitRadius: 88 },
-      planer:     { id: 'planer', name: 'Hobelstation', x: 382, y: 534, workX: 468, workY: 545, hitRadius: 86 },
-      workbench:  { id: 'workbench', name: 'Möbelwerkstatt', x: 562, y: 612, workX: 646, workY: 618, hitRadius: 92 }
+      lumberyard: { id: 'lumberyard', name: 'Holzlager', x: 1020, y: 544, workX: 934, workY: 554, hitRadius: 84 },
+      saw:        { id: 'saw', name: 'Sägerei', x: 756, y: 600, workX: 682, workY: 606, hitRadius: 88 },
+      drying:     { id: 'drying', name: 'Trocknung', x: 575, y: 456, workX: 642, workY: 478, hitRadius: 88 },
+      planer:     { id: 'planer', name: 'Hobelstation', x: 376, y: 536, workX: 462, workY: 548, hitRadius: 86 },
+      workbench:  { id: 'workbench', name: 'Möbelwerkstatt', x: 552, y: 622, workX: 636, workY: 626, hitRadius: 92 }
     },
-    hub: { x: 662, y: 534 },
+    hub: { x: 646, y: 542 },
     strollSpots: [
-      { x: 642, y: 522 },
-      { x: 705, y: 528 },
-      { x: 612, y: 550 },
-      { x: 736, y: 504 },
-      { x: 524, y: 544 },
-      { x: 688, y: 562 }
+      { x: 622, y: 530 },
+      { x: 688, y: 536 },
+      { x: 596, y: 556 },
+      { x: 716, y: 514 },
+      { x: 516, y: 548 },
+      { x: 672, y: 568 }
     ],
-    furnitureDisplaySpot: { x: 462, y: 626 },
-    truckOut: { x: 1108, y: 268 },
-    truckStopDelivery: { x: 830, y: 442 },
-    truckStopPickup: { x: 862, y: 422 },
-    vanSpot: { x: 896, y: 410 },
-    vanWorkSpot: { x: 822, y: 446 },
-    vanOut: { x: 1108, y: 268 },
+    furnitureDisplaySpot: { x: 452, y: 632 },
+    // Untere (vordere) Fahrspur: Lieferanten-Lastwagen zum Holzlager
+    truckOut: { x: 1152, y: 360 },
+    truckStopDelivery: { x: 886, y: 496 },
+    truckStopPickup: { x: 912, y: 482 },
+    // Obere (hintere) Fahrspur: eigener Lieferwagen näher an der Rückwand neben dem Tor
+    vanSpot: { x: 788, y: 376 },
+    vanWorkSpot: { x: 716, y: 414 },
+    vanOut: { x: 1062, y: 240 },
     gateClipPoly: [
-      [0, 340],
-      [840, 340],
-      [842, 112],
-      [1034, 178],
-      [1026, 412],
-      [1085, 470],
+      [0, 0],
+      [834, 0],
+      [834, 110],
+      [1046, 184],
+      [1028, 418],
+      [1090, 472],
       [1344, 540],
       [1344, 756],
       [0, 756]
@@ -764,37 +776,39 @@ const WORKSHOP_LAYOUTS = {
   },
   2: {
     stations: {
-      lumberyard: { id: 'lumberyard', name: 'Holzlager', x: 1018, y: 492, workX: 930, workY: 508, hitRadius: 84 },
-      panelYard:  { id: 'panelYard', name: 'Plattenlager', x: 936, y: 580, workX: 856, workY: 570, hitRadius: 82 },
-      saw:        { id: 'saw', name: 'Sägerei', x: 772, y: 586, workX: 696, workY: 566, hitRadius: 88 },
-      drying:     { id: 'drying', name: 'Trocknung', x: 668, y: 416, workX: 648, workY: 462, hitRadius: 86 },
-      paintBooth: { id: 'paintBooth', name: 'Lackieranlage', x: 508, y: 444, workX: 576, workY: 468, hitRadius: 88 },
-      planer:     { id: 'planer', name: 'Hobelstation', x: 340, y: 502, workX: 424, workY: 518, hitRadius: 84 },
-      panelSaw:   { id: 'panelSaw', name: 'Plattenfräse', x: 392, y: 614, workX: 472, workY: 598, hitRadius: 84 },
-      workbench:  { id: 'workbench', name: 'Möbelwerkstatt', x: 568, y: 646, workX: 640, workY: 610, hitRadius: 90 }
+      lumberyard: { id: 'lumberyard', name: 'Holzlager', x: 1034, y: 536, workX: 948, workY: 546, hitRadius: 84 },
+      panelYard:  { id: 'panelYard', name: 'Plattenlager', x: 918, y: 608, workX: 840, workY: 594, hitRadius: 82 },
+      saw:        { id: 'saw', name: 'Sägerei', x: 746, y: 594, workX: 672, workY: 576, hitRadius: 88 },
+      drying:     { id: 'drying', name: 'Trocknung', x: 618, y: 428, workX: 604, workY: 478, hitRadius: 86 },
+      paintBooth: { id: 'paintBooth', name: 'Lackieranlage', x: 472, y: 456, workX: 542, workY: 482, hitRadius: 88 },
+      planer:     { id: 'planer', name: 'Hobelstation', x: 336, y: 506, workX: 420, workY: 522, hitRadius: 84 },
+      panelSaw:   { id: 'panelSaw', name: 'Plattenfräse', x: 392, y: 616, workX: 472, workY: 600, hitRadius: 84 },
+      workbench:  { id: 'workbench', name: 'Möbelwerkstatt', x: 564, y: 650, workX: 636, workY: 614, hitRadius: 90 }
     },
-    hub: { x: 656, y: 530 },
+    hub: { x: 642, y: 536 },
     strollSpots: [
-      { x: 610, y: 514 },
-      { x: 720, y: 515 },
-      { x: 556, y: 545 },
-      { x: 770, y: 495 },
-      { x: 650, y: 556 },
-      { x: 520, y: 516 }
+      { x: 596, y: 522 },
+      { x: 700, y: 524 },
+      { x: 546, y: 552 },
+      { x: 742, y: 508 },
+      { x: 640, y: 562 },
+      { x: 510, y: 526 }
     ],
-    furnitureDisplaySpot: { x: 476, y: 656 },
-    truckOut: { x: 1120, y: 290 },
-    truckStopDelivery: { x: 860, y: 452 },
-    truckStopPickup: { x: 895, y: 430 },
-    vanSpot: { x: 924, y: 416 },
-    vanWorkSpot: { x: 854, y: 454 },
-    vanOut: { x: 1120, y: 290 },
+    furnitureDisplaySpot: { x: 472, y: 658 },
+    // Untere (vordere) Fahrspur: Lieferanten-Lastwagen
+    truckOut: { x: 1176, y: 352 },
+    truckStopDelivery: { x: 896, y: 492 },
+    truckStopPickup: { x: 924, y: 478 },
+    // Obere (hintere) Fahrspur: Lieferwagen
+    vanSpot: { x: 802, y: 382 },
+    vanWorkSpot: { x: 728, y: 422 },
+    vanOut: { x: 1076, y: 246 },
     gateClipPoly: [
-      [0, 320],
-      [875, 320],
-      [875, 158],
-      [1055, 224],
-      [1055, 428],
+      [0, 0],
+      [880, 0],
+      [880, 152],
+      [1052, 224],
+      [1052, 424],
       [1140, 480],
       [1344, 540],
       [1344, 756],
@@ -802,46 +816,48 @@ const WORKSHOP_LAYOUTS = {
     ],
     // Zusätzliche Stellplätze für freigeschaltete Vorgänger-Maschinen
     extraMachineSpots: {
-      saw: [{ x: 842, y: 632 }],
-      drying: [{ x: 758, y: 404 }],
-      planer: [{ x: 266, y: 548 }],
-      workbench: [{ x: 676, y: 674 }]
+      saw: [{ x: 816, y: 646 }],
+      drying: [{ x: 576, y: 492 }],
+      planer: [{ x: 266, y: 556 }],
+      workbench: [{ x: 658, y: 676 }]
     }
   },
   3: {
     stations: {
-      lumberyard: { id: 'lumberyard', name: 'Holzlager', x: 1052, y: 490, workX: 964, workY: 506, hitRadius: 88 },
-      panelYard:  { id: 'panelYard', name: 'Plattenlager', x: 996, y: 582, workX: 912, workY: 570, hitRadius: 86 },
-      saw:        { id: 'saw', name: 'Sägerei', x: 824, y: 560, workX: 744, workY: 548, hitRadius: 90 },
-      drying:     { id: 'drying', name: 'Trocknung', x: 726, y: 402, workX: 702, workY: 456, hitRadius: 88 },
-      paintBooth: { id: 'paintBooth', name: 'Lackieranlage', x: 530, y: 444, workX: 598, workY: 474, hitRadius: 90 },
-      planer:     { id: 'planer', name: 'Hobelstation', x: 356, y: 504, workX: 444, workY: 518, hitRadius: 86 },
-      panelSaw:   { id: 'panelSaw', name: 'Plattenfräse', x: 384, y: 614, workX: 472, workY: 602, hitRadius: 88 },
-      workbench:  { id: 'workbench', name: 'Möbelwerkstatt', x: 614, y: 642, workX: 682, workY: 598, hitRadius: 94 }
+      lumberyard: { id: 'lumberyard', name: 'Holzlager', x: 1068, y: 534, workX: 980, workY: 544, hitRadius: 88 },
+      panelYard:  { id: 'panelYard', name: 'Plattenlager', x: 972, y: 604, workX: 890, workY: 590, hitRadius: 86 },
+      saw:        { id: 'saw', name: 'Sägerei', x: 796, y: 574, workX: 720, workY: 562, hitRadius: 90 },
+      drying:     { id: 'drying', name: 'Trocknung', x: 656, y: 424, workX: 642, workY: 474, hitRadius: 88 },
+      paintBooth: { id: 'paintBooth', name: 'Lackieranlage', x: 498, y: 454, workX: 568, workY: 482, hitRadius: 90 },
+      planer:     { id: 'planer', name: 'Hobelstation', x: 350, y: 506, workX: 438, workY: 520, hitRadius: 86 },
+      panelSaw:   { id: 'panelSaw', name: 'Plattenfräse', x: 384, y: 616, workX: 472, workY: 604, hitRadius: 88 },
+      workbench:  { id: 'workbench', name: 'Möbelwerkstatt', x: 610, y: 646, workX: 678, workY: 602, hitRadius: 94 }
     },
-    hub: { x: 672, y: 520 },
+    hub: { x: 656, y: 530 },
     strollSpots: [
-      { x: 620, y: 498 },
-      { x: 735, y: 508 },
-      { x: 570, y: 540 },
-      { x: 785, y: 485 },
-      { x: 682, y: 552 },
-      { x: 525, y: 515 },
-      { x: 845, y: 516 }
+      { x: 606, y: 512 },
+      { x: 718, y: 518 },
+      { x: 558, y: 548 },
+      { x: 762, y: 500 },
+      { x: 668, y: 558 },
+      { x: 515, y: 522 },
+      { x: 816, y: 526 }
     ],
-    furnitureDisplaySpot: { x: 492, y: 658 },
-    truckOut: { x: 1125, y: 315 },
-    truckStopDelivery: { x: 882, y: 448 },
-    truckStopPickup: { x: 912, y: 428 },
-    vanSpot: { x: 942, y: 416 },
-    vanWorkSpot: { x: 874, y: 454 },
-    vanOut: { x: 1125, y: 315 },
+    furnitureDisplaySpot: { x: 488, y: 660 },
+    // Untere (vordere) Fahrspur: Lieferanten-Lastwagen
+    truckOut: { x: 1192, y: 354 },
+    truckStopDelivery: { x: 918, y: 492 },
+    truckStopPickup: { x: 946, y: 478 },
+    // Obere (hintere) Fahrspur: Lieferwagen
+    vanSpot: { x: 834, y: 386 },
+    vanWorkSpot: { x: 758, y: 426 },
+    vanOut: { x: 1104, y: 252 },
     gateClipPoly: [
-      [0, 340],
-      [890, 340],
-      [890, 218],
-      [1058, 274],
-      [1058, 424],
+      [0, 0],
+      [900, 0],
+      [900, 224],
+      [1055, 276],
+      [1055, 422],
       [1140, 470],
       [1344, 520],
       [1344, 756],
@@ -849,10 +865,10 @@ const WORKSHOP_LAYOUTS = {
     ],
     // In der grossen Halle bleiben alle bisherigen Maschinen sichtbar in den gelben Zonen
     extraMachineSpots: {
-      saw: [{ x: 896, y: 626 }, { x: 1126, y: 500 }],
-      drying: [{ x: 634, y: 404 }],
-      planer: [{ x: 266, y: 552 }],
-      workbench: [{ x: 748, y: 672 }, { x: 526, y: 562 }, { x: 468, y: 650 }]
+      saw: [{ x: 868, y: 638 }, { x: 740, y: 636 }],
+      drying: [{ x: 584, y: 474 }],
+      planer: [{ x: 266, y: 556 }],
+      workbench: [{ x: 710, y: 672 }, { x: 516, y: 576 }, { x: 474, y: 652 }]
     }
   }
 };
@@ -1032,6 +1048,7 @@ function createInitialState() {
       panelsBought: 0,
       suppliesBought: 0,
       ordersCompleted: 0,
+      directSales: 0,
       furnitureBuilt: 0,
       furnitureLacquered: 0,
       panelFurnitureBuilt: 0
@@ -1193,7 +1210,7 @@ function loadState() {
     if (Array.isArray(parsed.team) && parsed.team.length > 0) {
       merged.team = parsed.team.map((m, idx) => ({
         id: typeof m.id === 'number' ? m.id : idx,
-        name: (typeof m.name === 'string' && m.name.trim()) ? m.name.trim() : (legacyMaleNames[idx] || `Schreiner ${idx + 1}`),
+        name: (typeof m.name === 'string' && m.name.trim()) ? m.name.trim().slice(0, WORKER_NAME_MAX_LEN) : (legacyMaleNames[idx] || `Schreiner ${idx + 1}`),
         type: WORKER_TYPES[m.type] ? m.type : 'jung',
         gender: m.gender === 'w' ? 'w' : 'm',
         isStarter: Boolean(m.isStarter || idx === 0 && m.id === 0)
@@ -1962,8 +1979,228 @@ function getIncomingCountFor(kind, itemKey = null, woodId = null) {
 }
 
 // ==========================================================================
-// AUFTRAGS-GENERATOR (HAY DAY PRINZIP – MIT HOLZARTEN)
+// DIREKTVERKAUF IM LAGER (OHNE AUFTRAG, 60 % DES AUFTRAGSPREISES) & BESTANDS-CHECK
 // ==========================================================================
+const DIRECT_SALE_UNIT_ORDER_VALUES = {
+  logs: 45,
+  rough: 58,
+  dried: 76,
+  planed: 98,
+  panels: 105,
+  panelCuts: 125,
+  cncParts: 185
+};
+
+function getDirectSalePrice(key, woodId = 'fichte', lacquered = false) {
+  let orderValue = 0;
+  if (PANEL_FURNITURE_BY_ID[key]) {
+    orderValue = PANEL_FURNITURE_BY_ID[key].value * 1.1;
+  } else if (isPanelItem(key)) {
+    orderValue = (DIRECT_SALE_UNIT_ORDER_VALUES[key] || 100) * 1.1;
+  } else {
+    const wInfo = WOOD_TYPES[woodId] || WOOD_TYPES.fichte;
+    if (FURNITURE_BY_ID[key]) {
+      orderValue = FURNITURE_BY_ID[key].value * wInfo.valueFactor * 1.1;
+      if (lacquered) {
+        orderValue *= (1 + LACQUER_BONUS_MONEY);
+      }
+    } else {
+      orderValue = (DIRECT_SALE_UNIT_ORDER_VALUES[key] || 50) * wInfo.valueFactor * 1.1;
+    }
+  }
+  return Math.max(5, Math.round((orderValue * DIRECT_SALE_FACTOR) / 5) * 5);
+}
+
+function getOrderedQtyMap(excludeOrderId = null) {
+  const map = new Map();
+  for (const order of (state && Array.isArray(state.orders) ? state.orders : [])) {
+    if (excludeOrderId != null && order.id === excludeOrderId) continue;
+    for (const req of (order.items || [])) {
+      const wood = isPanelItem(req.key) ? 'platte' : (WOOD_TYPES[req.wood] ? req.wood : 'fichte');
+      const id = `${req.key}::${wood}`;
+      map.set(id, (map.get(id) || 0) + Math.max(1, Number(req.qty) || 1));
+    }
+  }
+  return map;
+}
+
+function getUnorderedStockFurniture(excludeOrderId = null) {
+  const orderedMap = getOrderedQtyMap(excludeOrderId);
+  const results = [];
+
+  for (const f of FURNITURE) {
+    for (const wId of WOOD_IDS) {
+      const have = getItemCount(f.id, wId);
+      if (have <= 0) continue;
+      const ordered = orderedMap.get(`${f.id}::${wId}`) || 0;
+      const surplus = have - ordered;
+      if (surplus > 0) {
+        results.push({
+          key: f.id,
+          wood: wId,
+          qty: surplus,
+          totalHave: have,
+          label: formatWoodItemName(f.id, wId, surplus > 1)
+        });
+      }
+    }
+  }
+
+  for (const pf of PANEL_FURNITURE) {
+    const have = getItemCount(pf.id);
+    if (have <= 0) continue;
+    const ordered = orderedMap.get(`${pf.id}::platte`) || 0;
+    const surplus = have - ordered;
+    if (surplus > 0) {
+      results.push({
+        key: pf.id,
+        wood: 'platte',
+        qty: surplus,
+        totalHave: have,
+        label: formatWoodItemName(pf.id, 'platte', surplus > 1)
+      });
+    }
+  }
+
+  return results;
+}
+
+function removeExactStockItem(key, qty, woodId = 'fichte', lacquered = false) {
+  if (key === 'panels' || key === 'panelCuts' || key === 'cncParts') {
+    state.inv[key] = Math.max(0, (state.inv[key] || 0) - qty);
+    return;
+  }
+  if (PANEL_FURNITURE_BY_ID[key]) {
+    state.inv.panelFurniture[key] = Math.max(0, (state.inv.panelFurniture[key] || 0) - qty);
+    return;
+  }
+  const w = WOOD_TYPES[woodId] ? woodId : 'fichte';
+  if (key === 'logs' || key === 'rough' || key === 'dried' || key === 'planed') {
+    state.inv[key][w] = Math.max(0, (state.inv[key][w] || 0) - qty);
+    return;
+  }
+  if (FURNITURE_BY_ID[key]) {
+    if (lacquered) {
+      if (state.inv.lacqueredFurniture[key]) {
+        state.inv.lacqueredFurniture[key][w] = Math.max(0, (state.inv.lacqueredFurniture[key][w] || 0) - qty);
+      }
+    } else if (state.inv.furniture[key]) {
+      state.inv.furniture[key][w] = Math.max(0, (state.inv.furniture[key][w] || 0) - qty);
+    }
+  }
+}
+
+function sellStockItem(key, woodId = 'fichte', lacquered = false) {
+  Sound.unlock();
+  const isPanel = isPanelItem(key);
+  const wId = isPanel ? 'platte' : (WOOD_TYPES[woodId] ? woodId : 'fichte');
+  let avail = 0;
+  if (FURNITURE_BY_ID[key]) {
+    avail = lacquered ? getLacqueredFurnitureCount(key, wId) : getUnlacqueredFurnitureCount(key, wId);
+  } else {
+    avail = getItemCount(key, wId);
+  }
+  if (avail < 1) {
+    Sound.error();
+    showToast('Diese Ware ist nicht mehr auf Lager.', 'warn');
+    return false;
+  }
+
+  const price = getDirectSalePrice(key, wId, Boolean(lacquered));
+  removeExactStockItem(key, 1, wId, Boolean(lacquered));
+  state.money += price;
+  state.stats.directSales = (state.stats.directSales || 0) + 1;
+
+  const itemLabel = formatWoodItemName(key, wId, false) + (lacquered ? ' ✨' : '');
+  Sound.coin();
+  spawnCoinAnimation(price, true);
+
+  const hub = getCurrentLayout().hub;
+  if (hub) {
+    addFloatingText(hub.x, hub.y - 84, `+${price} CHF`, '#ffe047', 22);
+  }
+  showToast(`💰 Direktverkauf: 1× ${itemLabel} (+${price} CHF)`, 'good');
+
+  updateHud();
+  if (openModal && (openModal.type === 'furniture' || openModal.type === 'orders')) {
+    renderModal();
+  }
+  checkSoftlockRescue();
+  saveState(true);
+  return true;
+}
+
+// ==========================================================================
+// AUFTRAGS-GENERATOR (HAY DAY PRINZIP – MIT HOLZARTEN & LAGER-BEVORZUGUNG)
+// ==========================================================================
+let recentOrderFurnitureIds = [];
+
+function recordGeneratedFurniture(id) {
+  if (!id) return;
+  recentOrderFurnitureIds = [id, ...recentOrderFurnitureIds.filter(x => x !== id)].slice(0, 4);
+}
+
+function pickBalancedFurniture(unlockedList, excludeOrderId = null) {
+  if (!unlockedList || unlockedList.length === 0) return FURNITURE[0];
+  if (unlockedList.length === 1) return unlockedList[0];
+
+  const activeKeys = new Set();
+  for (const order of (state && Array.isArray(state.orders) ? state.orders : [])) {
+    if (excludeOrderId != null && order.id === excludeOrderId) continue;
+    for (const it of (order.items || [])) {
+      activeKeys.add(it.key);
+    }
+  }
+
+  // Zuerst alle freigeschalteten Möbel bevorzugen, die aktuell NICHT an der Tafel hängen
+  const notOnBoard = unlockedList.filter(f => !activeKeys.has(f.id));
+  const poolA = notOnBoard.length > 0 ? notOnBoard : unlockedList;
+
+  // Danach zuletzt generierte vermeiden, damit Schneidebrett, Vogelhaus, Hocker … regelmässig vorkommen
+  const notRecent = poolA.filter(f => !recentOrderFurnitureIds.slice(0, Math.min(2, poolA.length - 1)).includes(f.id));
+  const finalPool = notRecent.length > 0 ? notRecent : poolA;
+
+  // Älteste / noch nie gesehene leicht bevorzugen
+  let minRecency = Infinity;
+  const scored = finalPool.map(f => {
+    const idx = recentOrderFurnitureIds.indexOf(f.id);
+    const recency = idx === -1 ? -1 : (recentOrderFurnitureIds.length - idx);
+    if (recency < minRecency) minRecency = recency;
+    return { f, recency };
+  });
+  const freshest = scored.filter(s => s.recency === minRecency).map(s => s.f);
+  const pickPool = freshest.length > 0 && Math.random() < 0.72 ? freshest : finalPool;
+  return pickPool[Math.floor(Math.random() * pickPool.length)];
+}
+
+function getStockedFurnitureCandidates(excludeOrderId = null) {
+  const orderedMap = getOrderedQtyMap(excludeOrderId);
+  const unrequested = [];
+  const allStocked = [];
+
+  for (const f of FURNITURE) {
+    for (const wId of WOOD_IDS) {
+      const have = getItemCount(f.id, wId);
+      if (have <= 0) continue;
+      const ordered = orderedMap.get(`${f.id}::${wId}`) || 0;
+      const entry = { key: f.id, wood: wId, have, surplus: Math.max(0, have - ordered), isPanel: false };
+      allStocked.push(entry);
+      if (entry.surplus > 0) unrequested.push(entry);
+    }
+  }
+
+  for (const pf of PANEL_FURNITURE) {
+    const have = getItemCount(pf.id);
+    if (have <= 0) continue;
+    const ordered = orderedMap.get(`${pf.id}::platte`) || 0;
+    const entry = { key: pf.id, wood: 'platte', have, surplus: Math.max(0, have - ordered), isPanel: true };
+    allStocked.push(entry);
+    if (entry.surplus > 0) unrequested.push(entry);
+  }
+
+  return unrequested.length > 0 ? unrequested : allStocked;
+}
+
 function pickOrderWood(forcedWood = null) {
   if (forcedWood && isWoodUnlocked(forcedWood)) return forcedWood;
   const unlocked = getUnlockedWoods();
@@ -1977,28 +2214,32 @@ function pickOrderWood(forcedWood = null) {
   return 'fichte';
 }
 
-function generateOrder(forcedWood = null, forcedPanelKey = null) {
+function generateOrder(forcedWood = null, forcedPanelKey = null, excludeOrderId = null) {
   const lvl = state.level;
   const customerIndex = Math.floor(Math.random() * CUSTOMERS.length);
   const unlockedFurniture = FURNITURE.filter(f => f.reqLevel <= lvl);
   const items = [];
 
+  // v0.7: 50 % Chance, ein bereits auf Lager vorhandenes Möbel (bevorzugt ohne Auftrag) anzufordern
+  const stockedCandidates = (!forcedWood && !forcedPanelKey) ? getStockedFurnitureCandidates(excludeOrderId) : [];
+
   if (forcedPanelKey && PANEL_FURNITURE_BY_ID[forcedPanelKey]) {
     items.push({ key: forcedPanelKey, wood: 'platte', qty: 1 });
+    recordGeneratedFurniture(forcedPanelKey);
+  } else if (stockedCandidates.length > 0 && Math.random() < 0.5) {
+    const chosen = stockedCandidates[Math.floor(Math.random() * stockedCandidates.length)];
+    const availQty = chosen.surplus > 0 ? chosen.surplus : chosen.have;
+    const furnInfo = FURNITURE_BY_ID[chosen.key];
+    const qty = (!chosen.isPanel && furnInfo && furnInfo.planedCost <= 2 && availQty >= 2 && lvl >= 2 && Math.random() < 0.3) ? 2 : 1;
+    items.push({ key: chosen.key, wood: chosen.wood, qty });
+    recordGeneratedFurniture(chosen.key);
   } else if (!forcedWood && isPanelChainUnlocked() && Math.random() < 0.36) {
     // Plattenmöbel-Aufträge (Sideboard, Küchenkorpus, Einbauschrank – gut bezahlt!)
     const unlockedPanelFurn = PANEL_FURNITURE.filter(pf => pf.reqLevel <= lvl);
     const pool = unlockedPanelFurn.length > 0 ? unlockedPanelFurn : [PANEL_FURNITURE[0]];
-    // Küchenkorpus & Einbauschrank leicht bevorzugen, wenn freigeschaltet
-    const weightedPool = [];
-    for (const pf of pool) {
-      weightedPool.push(pf);
-      if (pf.id === 'kuechenkorpus' || pf.id === 'einbauschrank') {
-        weightedPool.push(pf);
-      }
-    }
-    const chosen = weightedPool[Math.floor(Math.random() * weightedPool.length)];
+    const chosen = pickBalancedFurniture(pool, excludeOrderId);
     items.push({ key: chosen.id, wood: 'platte', qty: 1 });
+    recordGeneratedFurniture(chosen.id);
   } else if (
     !forcedWood &&
     state.buildings &&
@@ -2013,19 +2254,21 @@ function generateOrder(forcedWood = null, forcedPanelKey = null) {
     const mainWood = pickOrderWood(forcedWood);
     const roll = Math.random();
 
-    if (roll < 0.28) {
+    if (roll < 0.24) {
       const boardPool = lvl === 1 ? ['rough', 'dried', 'planed'] : ['dried', 'planed'];
       const key = boardPool[Math.floor(Math.random() * boardPool.length)];
       const qty = lvl === 1 ? 2 : 2 + Math.floor(Math.random() * 2);
       items.push({ key, wood: mainWood, qty });
-    } else if (roll < 0.8 || lvl === 1) {
-      const f = unlockedFurniture[Math.floor(Math.random() * unlockedFurniture.length)];
+    } else if (roll < 0.82 || lvl === 1) {
+      const f = pickBalancedFurniture(unlockedFurniture, excludeOrderId);
       const qty = (f.planedCost <= 2 && lvl >= 2 && Math.random() < 0.35) ? 2 : 1;
       items.push({ key: f.id, wood: mainWood, qty });
+      recordGeneratedFurniture(f.id);
     } else {
-      const f = unlockedFurniture[Math.floor(Math.random() * unlockedFurniture.length)];
+      const f = pickBalancedFurniture(unlockedFurniture, excludeOrderId);
       items.push({ key: f.id, wood: mainWood, qty: 1 });
       items.push({ key: Math.random() < 0.5 ? 'planed' : 'dried', wood: pickOrderWood(), qty: 2 });
+      recordGeneratedFurniture(f.id);
     }
   }
 
@@ -2247,6 +2490,7 @@ function buyBuilding(buildingId) {
   saveState(true);
   return true;
 }
+
 
 function startStationJob(stationId, options = {}) {
   Sound.unlock();
@@ -2576,8 +2820,8 @@ function fulfillOrder(orderId) {
   };
   state.outgoingDeliveries.push(delivery);
 
-  // Neuer Auftrag rückt nach
-  state.orders.splice(idx, 1, generateOrder());
+  // Neuer Auftrag rückt nach (bisherigen Auftrag beim Abgleich ausklammern)
+  state.orders.splice(idx, 1, generateOrder(null, null, order.id));
 
   if (openModal && openModal.type === 'orders') {
     openModal.missingOrderId = null;
@@ -2662,7 +2906,7 @@ function skipOrder(orderId) {
   Sound.unlock();
   const idx = state.orders.findIndex(o => o.id === orderId);
   if (idx === -1) return;
-  state.orders.splice(idx, 1, generateOrder());
+  state.orders.splice(idx, 1, generateOrder(null, null, orderId));
   Sound.tap();
   showToast('Neuer Auftrag an der Tafel!');
   updateHud();
@@ -2719,6 +2963,7 @@ function buyMachineUpgrade(stationId) {
   return true;
 }
 
+
 function hireWorker(typeId, gender = 'w', customName = '') {
   Sound.unlock();
   const ws = getWorkshopInfo();
@@ -2743,7 +2988,12 @@ function hireWorker(typeId, gender = 'w', customName = '') {
   }
 
   const cleanGender = gender === 'm' ? 'm' : 'w';
-  const cleanName = (customName || '').trim().slice(0, 18) || pickRandomChName(cleanGender);
+  const cleanName = (customName || '').trim().slice(0, WORKER_NAME_MAX_LEN);
+  if (!cleanName) {
+    Sound.error();
+    showToast(`Bitte gib einen Namen ein (max. ${WORKER_NAME_MAX_LEN} Zeichen)!`, 'warn');
+    return false;
+  }
 
   state.money -= wt.cost;
   const newMember = {
@@ -2775,6 +3025,49 @@ function hireWorker(typeId, gender = 'w', customName = '') {
   saveState(true);
   return true;
 }
+
+function renameWorker(workerId, newName) {
+  Sound.unlock();
+  const member = state.team.find(m => m.id === workerId);
+  if (!member) return false;
+  const cleanName = (newName || '').trim().slice(0, WORKER_NAME_MAX_LEN);
+  if (!cleanName) {
+    Sound.error();
+    showToast(`Bitte gib einen Namen ein (max. ${WORKER_NAME_MAX_LEN} Zeichen)!`, 'warn');
+    return false;
+  }
+
+  member.name = cleanName;
+  syncWorkersWithState();
+
+  // Auch in laufenden Auslieferungen den neuen Namen sofort übernehmen
+  if (Array.isArray(state.outgoingDeliveries)) {
+    for (const del of state.outgoingDeliveries) {
+      if (del.workerId === workerId) {
+        del.workerName = cleanName;
+      }
+    }
+  }
+
+  const w = workers.find(x => x.id === member.id);
+  if (w && !w.inVan) {
+    const wt = getWorkerTypeInfo(member.type);
+    addFloatingText(w.x, w.y - 124, `${wt.badge} ${cleanName}`, '#ffe45c', 20);
+  }
+
+  Sound.complete();
+  showToast(`Name geändert zu «${cleanName}»!`, 'good');
+
+  if (openModal && openModal.type === 'shop') {
+    openModal.renamingWorkerId = null;
+    openModal.renameDraft = '';
+    renderModal();
+  }
+  updateHud();
+  saveState(true);
+  return true;
+}
+
 
 function trainWorker(workerId) {
   Sound.unlock();
@@ -2937,6 +3230,7 @@ function upgradeWorkshop() {
   return true;
 }
 
+
 function resetGame() {
   localStorage.removeItem(STORAGE_KEY);
   state = createInitialState();
@@ -2949,6 +3243,7 @@ function resetGame() {
   workshopTransition = null;
   logPilePop = 0;
   panelPilePop = 0;
+  recentOrderFurnitureIds = [];
   lastBuiltFurniture = { id: 'hocker', wood: 'fichte', lacquered: false };
   syncWorkersWithState();
   resetCameraView(false);
@@ -3356,7 +3651,7 @@ function updateOutgoingDeliveries(dt) {
       const vx = layout.vanOut.x + (layout.vanSpot.x - layout.vanOut.x) * ease;
       const vy = layout.vanOut.y + (layout.vanSpot.y - layout.vanOut.y) * ease;
       if (Math.random() < dt * 7) {
-        spawnParticle('steam', vx + 48, vy - 18);
+        spawnParticle('steam', vx - 54, vy + 4);
       }
       if (del.vanProgress <= 0) {
         del.status = 'delivering';
@@ -3372,6 +3667,12 @@ function updateOutgoingDeliveries(dt) {
       }
     } else if (del.status === 'returning') {
       del.vanProgress = Math.min(1, del.vanProgress + (dt * 0.9) / TIME_SCALE);
+      const ease = 1 - Math.pow(1 - del.vanProgress, 2.0);
+      const vx = layout.vanOut.x + (layout.vanSpot.x - layout.vanOut.x) * ease;
+      const vy = layout.vanOut.y + (layout.vanSpot.y - layout.vanOut.y) * ease;
+      if (del.vanProgress > 0.15 && del.vanProgress < 0.95 && Math.random() < dt * 5) {
+        spawnParticle('steam', vx - 54, vy + 4);
+      }
       if (del.vanProgress >= 1) {
         // Auslieferung abgeschlossen -> Geld + XP + Münz-Animation + Mitarbeiter kehrt zurück!
         const totalMoney = del.rewardMoney || 0;
@@ -3381,6 +3682,7 @@ function updateOutgoingDeliveries(dt) {
         addXp(totalXp);
 
         const vs = layout.vanSpot;
+        const driverLabel = del.workerName || 'Lieferwagen';
         Sound.coin();
         spawnCoinAnimation(totalMoney);
         addFloatingText(vs.x, vs.y - 95, `+${totalMoney} CHF${del.bonusMoney > 0 ? ' ✨' : ''}`, '#ffe047', 24);
@@ -3390,9 +3692,9 @@ function updateOutgoingDeliveries(dt) {
           for (let k = 0; k < 16; k++) {
             spawnParticle('sparkle', vs.x + (Math.random() - 0.5) * 100, vs.y - 65 + (Math.random() - 0.5) * 60);
           }
-          showToast(`✨ Auslieferung zurück! +${totalMoney} CHF (+${del.bonusMoney} Lack-Bonus, +${del.bonusXp} Bonus-XP)!`, 'good');
+          showToast(`✨ ${driverLabel} ist zurück! +${totalMoney} CHF (+${del.bonusMoney} Lack-Bonus, +${del.bonusXp} Bonus-XP)!`, 'good');
         } else {
-          showToast(`🚐 Auslieferung zurück! +${totalMoney} CHF & +${totalXp} XP`, 'good');
+          showToast(`🚐 ${driverLabel} ist zurück! +${totalMoney} CHF & +${totalXp} XP`, 'good');
         }
 
         const w = workers.find(x => x.id === del.workerId);
@@ -3535,7 +3837,7 @@ function updateTrucks(dt) {
       t.y = t.startY + (t.stopY - t.startY) * ease;
 
       if (Math.random() < dt * 8) {
-        spawnParticle('steam', t.x + 56, t.y - 20);
+        spawnParticle('steam', t.x - 6, t.y - 94);
       }
       if (t.progress <= 0) {
         trucks.splice(i, 1);
@@ -4255,22 +4557,26 @@ function drawWorkerSprite(w, time) {
     scaleY: 1 - workSquash
   });
 
-  // Kleines Abzeichen über dem Kopf (Lehrling = 🎓, Jung = ⭐, Erfahren = 👑)
+  // Kleines Abzeichen + Name über dem Kopf (Lehrling = 🎓, Jung = ⭐, Erfahren = 👑)
   const wt = getWorkerTypeInfo(w.type);
-  const badgeY = (info ? info.topY : (w.y - 106 - walkBounce)) - 13;
+  const tagText = `${wt.badge} ${w.name || 'Schreiner'}`;
+  const tagH = 22;
+  const tagBottomY = (info ? info.topY : (w.y - 106 - walkBounce)) - 4;
+  const tagTopY = tagBottomY - tagH;
   ctx.save();
+  ctx.font = 'bold 12px Trebuchet MS, sans-serif';
+  const tw = Math.max(46, Math.ceil(ctx.measureText(tagText).width) + 14);
   ctx.fillStyle = 'rgba(255, 250, 232, 0.94)';
   ctx.strokeStyle = '#6c3b15';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(w.x, badgeY, 12.5, 0, Math.PI * 2);
+  ctx.lineWidth = 1.9;
+  drawRoundedRect(w.x - tw * 0.5, tagTopY, tw, tagH, 11);
   ctx.fill();
   ctx.stroke();
 
-  ctx.font = '14px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+  ctx.fillStyle = '#3d210b';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(wt.badge, w.x, badgeY + 1);
+  ctx.fillText(tagText, w.x, tagTopY + tagH * 0.5 + 0.5);
   ctx.restore();
 }
 
@@ -4340,8 +4646,10 @@ function drawDeliveryVanSprite(x, y, progress, moving, time, driverName = '') {
   ctx.closePath();
   ctx.clip();
 
+  // Ungeflippt (flipX: false): Motorhaube/Front zeigt Richtung Tor aussen, Hecktüren zur Werkstatt!
+  // Fährt vorwärts hinaus und rangiert rückwärts wieder korrekt in die obere Spur ein.
   drawSpriteAnchored('lieferwagen', x, y, {
-    flipX: true,
+    flipX: false,
     offsetY: bounce,
     alpha: edgeFade,
     shadowAlpha: 0.34
@@ -4351,9 +4659,9 @@ function drawDeliveryVanSprite(x, y, progress, moving, time, driverName = '') {
     const tag = `🚐 ${driverName}`;
     ctx.font = 'bold 12px Trebuchet MS, sans-serif';
     const tw = ctx.measureText(tag).width + 16;
-    const by = y - 122 + bounce;
+    const by = y - 114 + bounce;
     ctx.globalAlpha = edgeFade;
-    ctx.fillStyle = 'rgba(42, 92, 26, 0.90)';
+    ctx.fillStyle = 'rgba(42, 92, 26, 0.92)';
     ctx.strokeStyle = '#d8f5a2';
     ctx.lineWidth = 1.6;
     drawRoundedRect(x - tw * 0.5, by, tw, 21, 10);
@@ -4537,10 +4845,10 @@ function drawStationOverlays(time) {
     drawSpeechBubble(st.x, by - 32, bubbleSprite, time, st.x * 0.01, jobWood, Boolean(job.bubbleLacquered || job.outputLacquered));
   }
 
-  // Sprechblase über laufenden Arbeitern (oberhalb des Kopf-Abzeichens!)
+  // Sprechblase über laufenden Arbeitern (oberhalb des Namensschilds!)
   for (const w of workers) {
     if (!w.inVan && (w.state === 'walking' || w.state === 'walking_to_van') && w.bubbleKey) {
-      drawSpeechBubble(w.x, w.y - 162, w.bubbleKey, time, w.id * 1.4, w.bubbleWood, Boolean(w.bubbleLacquered));
+      drawSpeechBubble(w.x, w.y - 172, w.bubbleKey, time, w.id * 1.4, w.bubbleWood, Boolean(w.bubbleLacquered));
     }
   }
 }
@@ -5087,11 +5395,12 @@ function updateLiveTransitDom() {
   for (const del of outgoing) {
     const tEl = elModalBody.querySelector(`[data-outgoing-timer="${del.id}"]`);
     if (tEl) {
+      const driver = del.workerName || 'Schreiner';
       if (del.status === 'waiting_worker') tEl.textContent = 'Wartet auf Schreiner';
-      else if (del.status === 'walking_to_van') tEl.textContent = `${del.workerName} geht zum Wagen…`;
-      else if (del.status === 'driving_out') tEl.textContent = 'Fährt raus…';
-      else if (del.status === 'returning') tEl.textContent = 'Kommt zurück!';
-      else tEl.textContent = formatSeconds(Math.max(0.5, del.remaining));
+      else if (del.status === 'walking_to_van') tEl.textContent = `${driver} geht zum Wagen…`;
+      else if (del.status === 'driving_out') tEl.textContent = `${driver} fährt raus…`;
+      else if (del.status === 'returning') tEl.textContent = `${driver} kommt zurück!`;
+      else tEl.textContent = `${driver} · ${formatSeconds(Math.max(0.5, del.remaining))}`;
     }
     const bEl = elModalBody.querySelector(`[data-outgoing-bar="${del.id}"]`);
     if (bEl) {
@@ -5125,14 +5434,16 @@ function showToast(message, variant = '') {
   setTimeout(() => div.remove(), 3000);
 }
 
-function spawnCoinAnimation(amount) {
+function spawnCoinAnimation(amount, compact = false) {
   const overlay = document.getElementById('fx-overlay');
   const targetRect = elMoneyPill.getBoundingClientRect();
   const targetX = targetRect.left + targetRect.width * 0.4;
   const targetY = targetRect.top + targetRect.height * 0.5;
   const startX = window.innerWidth * 0.5;
   const startY = window.innerHeight * 0.52;
-  const count = Math.min(12, Math.max(5, Math.round(amount / 45)));
+  const count = compact
+    ? Math.min(6, Math.max(3, Math.round(amount / 60)))
+    : Math.min(12, Math.max(5, Math.round(amount / 45)));
 
   for (let i = 0; i < count; i++) {
     const coin = document.createElement('div');
@@ -5184,6 +5495,7 @@ function safeRefreshOpenModal(allowedTypes = null) {
   if (!openModal) return;
   if (allowedTypes && !allowedTypes.includes(openModal.type)) return;
   if (openModal.type === 'hire') return;
+  if (openModal.type === 'shop' && openModal.renamingWorkerId != null) return;
   if (modalPointerDown) {
     pendingModalRefresh = true;
     return;
@@ -6168,11 +6480,39 @@ function renderOrdersModal() {
   vanBanner.innerHTML = `
     <img src="assets/lieferwagen.png" alt="Lieferwagen">
     <div>
-      <div><strong>Lieferwagen:</strong> ${freeDrivers.length > 0 ? `${freeDrivers.length} Fahrer bereit (${freeDrivers.map(w => w.name).join(', ')})` : `Kein Fahrer frei (${totalDrivers} berechtigt im Team)`}</div>
+      <div><strong>Lieferwagen:</strong> ${freeDrivers.length > 0 ? `${freeDrivers.length} Fahrer bereit (${freeDrivers.map(w => `${getWorkerTypeInfo(w.type).badge} ${escapeHtml(w.name)}`).join(', ')})` : `Kein Fahrer frei (${totalDrivers} berechtigt im Team)`}</div>
       <div style="font-size:12px;opacity:0.88;">Lieferzeit: ⭐ Jungschreiner ${formatSeconds(delivTimeJung)} · 👑 Erfahrener ${formatSeconds(delivTimeMeister)} (×0.75) · 🎓 Lehrling darf nicht liefern</div>
     </div>
   `;
   elModalBody.appendChild(vanBanner);
+
+  // v0.7: Hinweis-Zeile für Möbel auf Lager ohne passenden Auftrag
+  const unorderedStock = getUnorderedStockFurniture();
+  if (unorderedStock.length > 0) {
+    const listPreview = unorderedStock
+      .slice(0, 4)
+      .map(it => `${it.qty}× ${it.label}`)
+      .join(', ') + (unorderedStock.length > 4 ? ` (+${unorderedStock.length - 4} weitere)` : '');
+
+    const stockHint = document.createElement('div');
+    stockHint.className = 'unordered-stock-banner';
+
+    const hintText = document.createElement('span');
+    hintText.className = 'unordered-stock-text';
+    hintText.innerHTML = `🏷️ <strong>Auf Lager ohne Auftrag:</strong> ${listPreview}`;
+    stockHint.appendChild(hintText);
+
+    const sellLinkBtn = document.createElement('button');
+    sellLinkBtn.type = 'button';
+    sellLinkBtn.className = 'unordered-stock-btn';
+    sellLinkBtn.textContent = '→ im Lager verkaufen';
+    sellLinkBtn.addEventListener('click', () => {
+      Sound.tap();
+      openNamedModal('furniture');
+    });
+    stockHint.appendChild(sellLinkBtn);
+    elModalBody.appendChild(stockHint);
+  }
 
   // Laufende Auslieferungen & «Zur Lieferung bereit»
   const outgoing = state.outgoingDeliveries || [];
@@ -6201,25 +6541,28 @@ function renderOrdersModal() {
       let statusLabel = '';
       let subNote = '';
       let pct = 0;
+      const driver = del.workerName || 'Schreiner';
+      const safeDriver = escapeHtml(driver);
+      const driverBadge = getWorkerTypeInfo(del.workerType).badge;
       if (del.status === 'waiting_worker') {
         statusLabel = 'Zur Lieferung bereit';
         subNote = '⏳ Wartet auf freien Jungschreiner (⭐) oder Erfahrenen (👑) – Lehrling darf nicht liefern.';
         pct = 0;
       } else if (del.status === 'walking_to_van') {
-        statusLabel = `${del.workerName} geht zum Wagen…`;
-        subNote = `Fahrer: ${getWorkerTypeInfo(del.workerType).badge} ${del.workerName} · Belohnung: ${del.rewardMoney} CHF & +${del.rewardXp} XP`;
+        statusLabel = `${safeDriver} geht zum Wagen…`;
+        subNote = `Fahrer: ${driverBadge} ${safeDriver} · Belohnung: ${del.rewardMoney} CHF & +${del.rewardXp} XP`;
         pct = 8;
       } else if (del.status === 'driving_out') {
-        statusLabel = 'Fährt raus…';
-        subNote = `Fahrer: ${getWorkerTypeInfo(del.workerType).badge} ${del.workerName} · Belohnung: ${del.rewardMoney} CHF & +${del.rewardXp} XP`;
+        statusLabel = `${safeDriver} fährt raus…`;
+        subNote = `Fahrer: ${driverBadge} ${safeDriver} · Belohnung: ${del.rewardMoney} CHF & +${del.rewardXp} XP`;
         pct = 15;
       } else if (del.status === 'returning') {
-        statusLabel = 'Kommt zurück!';
-        subNote = `Fahrer: ${getWorkerTypeInfo(del.workerType).badge} ${del.workerName} bringt ${del.rewardMoney} CHF & +${del.rewardXp} XP!`;
+        statusLabel = `${safeDriver} kommt zurück!`;
+        subNote = `Fahrer: ${driverBadge} ${safeDriver} bringt ${del.rewardMoney} CHF & +${del.rewardXp} XP!`;
         pct = 98;
       } else {
-        statusLabel = formatSeconds(Math.max(0.5, del.remaining));
-        subNote = `🚐 Unterwegs mit ${getWorkerTypeInfo(del.workerType).badge} ${del.workerName} · zahlt bei Rückkehr ${del.rewardMoney} CHF${del.bonusMoney > 0 ? ' ✨' : ''}`;
+        statusLabel = `${safeDriver} · ${formatSeconds(Math.max(0.5, del.remaining))}`;
+        subNote = `🚐 Unterwegs mit ${driverBadge} ${safeDriver} · zahlt bei Rückkehr ${del.rewardMoney} CHF${del.bonusMoney > 0 ? ' ✨' : ''}`;
         pct = Math.max(16, Math.min(96, Math.round(16 + ((del.duration - del.remaining) / Math.max(0.1, del.duration)) * 80)));
       }
 
@@ -6618,25 +6961,132 @@ function renderShopModal() {
         ? '<span class="worker-status-chip">🔨 Arbeitet</span>'
         : '<span class="worker-status-chip">✓ Frei</span>';
 
+    const isRenaming = openModal && openModal.type === 'shop' && openModal.renamingWorkerId === member.id;
     const row = document.createElement('div');
     row.className = 'team-member-card';
-    row.innerHTML = `
-      <div class="team-member-main">
-        <div class="team-avatar-wrap">
-          <img src="${ASSET_FILES[spKey]}" class="team-avatar" alt="${member.name}">
-          <span class="team-badge-chip" title="${wt.name}">${wt.badge}</span>
-        </div>
-        <div class="team-member-info">
-          <h4 class="team-member-name">${member.name}${member.isStarter ? ' (Bankschreiner)' : ''}</h4>
-          <div class="team-member-meta">
-            <span class="stat-chip">${wt.badge} ${wt.name}</span>
-            <span class="stat-chip ${wt.timeFactor <= 0.5 ? 'good' : ''}">Arbeitszeit ×${wt.timeFactor.toFixed(1)}</span>
-            ${driveBadgeHtml}
-            ${liveStatusHtml}
-          </div>
-        </div>
-      </div>
+
+    const mainWrap = document.createElement('div');
+    mainWrap.className = 'team-member-main';
+
+    const avatarWrap = document.createElement('div');
+    avatarWrap.className = 'team-avatar-wrap';
+    avatarWrap.innerHTML = `
+      <img src="${ASSET_FILES[spKey]}" class="team-avatar" alt="">
+      <span class="team-badge-chip" title="${wt.name}">${wt.badge}</span>
     `;
+    mainWrap.appendChild(avatarWrap);
+
+    const infoWrap = document.createElement('div');
+    infoWrap.className = 'team-member-info';
+
+    if (isRenaming) {
+      const editRow = document.createElement('div');
+      editRow.className = 'team-rename-row';
+
+      const renameInput = document.createElement('input');
+      renameInput.type = 'text';
+      renameInput.maxLength = WORKER_NAME_MAX_LEN;
+      renameInput.required = true;
+      renameInput.className = 'team-rename-input';
+      renameInput.placeholder = `Name (max. ${WORKER_NAME_MAX_LEN})`;
+      renameInput.value = openModal.renameDraft != null ? openModal.renameDraft : member.name;
+
+      const saveBtn = document.createElement('button');
+      saveBtn.type = 'button';
+      saveBtn.className = 'team-rename-save-btn';
+      saveBtn.textContent = '✓ Speichern';
+      saveBtn.disabled = renameInput.value.trim().length === 0;
+
+      const diceBtn = document.createElement('button');
+      diceBtn.type = 'button';
+      diceBtn.className = 'team-rename-icon-btn';
+      diceBtn.title = 'Zufälligen Namen vorschlagen';
+      diceBtn.textContent = '🎲';
+      diceBtn.addEventListener('click', () => {
+        Sound.tap();
+        const nextName = pickRandomChName(member.gender, renameInput.value).slice(0, WORKER_NAME_MAX_LEN);
+        renameInput.value = nextName;
+        openModal.renameDraft = nextName;
+        saveBtn.disabled = nextName.trim().length === 0;
+        renameInput.focus();
+      });
+
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'team-rename-cancel-btn';
+      cancelBtn.title = 'Abbrechen';
+      cancelBtn.textContent = '✕';
+      cancelBtn.addEventListener('click', () => {
+        Sound.tap();
+        openModal.renamingWorkerId = null;
+        openModal.renameDraft = '';
+        renderModal();
+      });
+
+      renameInput.addEventListener('input', () => {
+        openModal.renameDraft = renameInput.value;
+        saveBtn.disabled = renameInput.value.trim().length === 0;
+      });
+      renameInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          if (renameInput.value.trim().length > 0) {
+            renameWorker(member.id, renameInput.value);
+          }
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          openModal.renamingWorkerId = null;
+          openModal.renameDraft = '';
+          renderModal();
+        }
+      });
+      saveBtn.addEventListener('click', () => renameWorker(member.id, renameInput.value));
+
+      editRow.appendChild(renameInput);
+      editRow.appendChild(diceBtn);
+      editRow.appendChild(saveBtn);
+      editRow.appendChild(cancelBtn);
+      infoWrap.appendChild(editRow);
+
+      setTimeout(() => {
+        renameInput.focus();
+        renameInput.select();
+      }, 20);
+    } else {
+      const nameRow = document.createElement('div');
+      nameRow.className = 'team-name-row';
+
+      const nameEl = document.createElement('h4');
+      nameEl.className = 'team-member-name';
+      nameEl.textContent = `${member.name}${member.isStarter ? ' (Bankschreiner)' : ''}`;
+      nameRow.appendChild(nameEl);
+
+      const renameBtn = document.createElement('button');
+      renameBtn.type = 'button';
+      renameBtn.className = 'team-rename-btn';
+      renameBtn.title = `${member.name} umbenennen`;
+      renameBtn.textContent = '✏️ Umbenennen';
+      renameBtn.addEventListener('click', () => {
+        Sound.tap();
+        openModal.renamingWorkerId = member.id;
+        openModal.renameDraft = member.name;
+        renderModal();
+      });
+      nameRow.appendChild(renameBtn);
+      infoWrap.appendChild(nameRow);
+    }
+
+    const metaDiv = document.createElement('div');
+    metaDiv.className = 'team-member-meta';
+    metaDiv.innerHTML = `
+      <span class="stat-chip">${wt.badge} ${wt.name}</span>
+      <span class="stat-chip ${wt.timeFactor <= 0.5 ? 'good' : ''}">Arbeitszeit ×${wt.timeFactor.toFixed(1)}</span>
+      ${driveBadgeHtml}
+      ${liveStatusHtml}
+    `;
+    infoWrap.appendChild(metaDiv);
+    mainWrap.appendChild(infoWrap);
+    row.appendChild(mainWrap);
 
     if (nextType) {
       const trainBtn = document.createElement('button');
@@ -6825,13 +7275,13 @@ function renderHireModal() {
     return;
   }
 
-  // Schritt 2: Frau oder Mann wählen + optionalen Namen eingeben
+  // Schritt 2: Frau oder Mann wählen + Namen eingeben (Pflicht, max. 14 Zeichen)
   const wt = getWorkerTypeInfo(openModal.selectedType);
   const gender = openModal.gender === 'm' ? 'm' : 'w';
   const canAfford = state.money >= wt.cost;
 
   elModalTitle.textContent = 'Mitarbeiter einstellen – Schritt 2/2';
-  elModalSub.textContent = `${wt.badge} ${wt.name} (${wt.cost} CHF) – wähle Frau oder Mann und optional einen Namen!`;
+  elModalSub.textContent = `${wt.badge} ${wt.name} (${wt.cost} CHF) – wähle Frau oder Mann und gib einen Namen ein!`;
 
   const stepBar = document.createElement('div');
   stepBar.className = 'hire-step-bar';
@@ -6878,10 +7328,21 @@ function renderHireModal() {
   }
   elModalBody.appendChild(genderGrid);
 
-  // Name (optional, mit zufälligem Schweizer Vornamen-Vorschlag)
+  // Name (Pflicht, Vorschlag vorausgefüllt, max. 14 Zeichen)
   const nameBox = document.createElement('div');
   nameBox.className = 'hire-name-box';
-  nameBox.innerHTML = `<label class="wood-picker-label" for="hire-name-input">Name (optional – Schweizer Vorname als Vorschlag):</label>`;
+
+  const nameHead = document.createElement('div');
+  nameHead.className = 'hire-name-head';
+  const nameLabel = document.createElement('label');
+  nameLabel.className = 'wood-picker-label';
+  nameLabel.htmlFor = 'hire-name-input';
+  nameLabel.textContent = `Name (Pflicht, max. ${WORKER_NAME_MAX_LEN} Zeichen):`;
+  const charCounter = document.createElement('span');
+  charCounter.className = 'hire-char-count';
+  nameHead.appendChild(nameLabel);
+  nameHead.appendChild(charCounter);
+  nameBox.appendChild(nameHead);
 
   const nameRow = document.createElement('div');
   nameRow.className = 'hire-name-row';
@@ -6889,17 +7350,39 @@ function renderHireModal() {
   const nameInput = document.createElement('input');
   nameInput.id = 'hire-name-input';
   nameInput.type = 'text';
-  nameInput.maxLength = 18;
+  nameInput.required = true;
+  nameInput.maxLength = WORKER_NAME_MAX_LEN;
   nameInput.className = 'hire-name-input';
   nameInput.placeholder = pickRandomChName(gender);
-  nameInput.value = openModal.name || '';
+  nameInput.value = (openModal.name || '').slice(0, WORKER_NAME_MAX_LEN);
+
+  const nameErrorHint = document.createElement('div');
+  nameErrorHint.className = 'hire-name-error hidden';
+  nameErrorHint.textContent = `Bitte gib einen Namen ein (1–${WORKER_NAME_MAX_LEN} Zeichen).`;
+
+  const confirmBtn = document.createElement('button');
+  confirmBtn.type = 'button';
+  confirmBtn.className = 'modal-btn btn-green';
+
+  function syncHireNameUi() {
+    const val = nameInput.value.slice(0, WORKER_NAME_MAX_LEN);
+    if (nameInput.value !== val) nameInput.value = val;
+    openModal.name = val;
+    const trimmed = val.trim();
+    charCounter.textContent = `${val.length} / ${WORKER_NAME_MAX_LEN}`;
+    nameErrorHint.classList.toggle('hidden', trimmed.length > 0);
+    confirmBtn.disabled = !canAfford || trimmed.length === 0;
+    confirmBtn.textContent = trimmed
+      ? `${trimmed} einstellen (${wt.cost} CHF)`
+      : `Bitte Namen eingeben (${wt.cost} CHF)`;
+  }
+
   nameInput.addEventListener('input', () => {
-    openModal.name = nameInput.value;
     openModal.customNameEdited = nameInput.value.trim().length > 0;
-    confirmBtn.textContent = `${(openModal.name.trim() || 'Mitarbeiter')} einstellen (${wt.cost} CHF)`;
+    syncHireNameUi();
   });
   nameInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && canAfford) {
+    if (e.key === 'Enter' && canAfford && nameInput.value.trim().length > 0) {
       e.preventDefault();
       hireWorker(wt.id, gender, nameInput.value);
     }
@@ -6912,30 +7395,40 @@ function renderHireModal() {
   diceBtn.textContent = '🎲';
   diceBtn.onclick = () => {
     Sound.tap();
-    openModal.name = pickRandomChName(gender, openModal.name);
+    openModal.name = pickRandomChName(gender, openModal.name).slice(0, WORKER_NAME_MAX_LEN);
     openModal.customNameEdited = false;
     nameInput.value = openModal.name;
-    confirmBtn.textContent = `${openModal.name} einstellen (${wt.cost} CHF)`;
+    syncHireNameUi();
   };
 
   nameRow.appendChild(nameInput);
   nameRow.appendChild(diceBtn);
   nameBox.appendChild(nameRow);
+  nameBox.appendChild(nameErrorHint);
   elModalBody.appendChild(nameBox);
 
-  const confirmBtn = document.createElement('button');
-  confirmBtn.type = 'button';
-  confirmBtn.className = 'modal-btn btn-green';
-  confirmBtn.disabled = !canAfford;
-  confirmBtn.textContent = `${(openModal.name || '').trim() || 'Mitarbeiter'} einstellen (${wt.cost} CHF)`;
   confirmBtn.onclick = () => hireWorker(wt.id, gender, nameInput.value);
+  syncHireNameUi();
   elModalBody.appendChild(confirmBtn);
 }
 
 function renderFurnitureStockModal() {
-  elModalTitle.textContent = 'Fertige Möbel im Lager';
-  elModalSub.textContent = 'Übersicht nach Holzart, Glanzlack-Veredelung & Plattenmöbeln.';
+  elModalTitle.textContent = 'Lager & Direktverkauf';
+  elModalSub.textContent = 'Verkaufe fertige Möbel oder Holz direkt an Laufkundschaft (60 % des Auftragspreises, sofort ohne Lieferfahrt).';
 
+  const orderedMap = getOrderedQtyMap();
+
+  const saleBanner = document.createElement('div');
+  saleBanner.className = 'direct-sale-banner';
+  saleBanner.innerHTML = `
+    <span>🏪</span>
+    <span><strong>Laufkundschaft-Direktverkauf:</strong> Jede vorrätige Ware lässt sich sofort für <strong>60 %</strong> des Auftragspreises verkaufen – ganz ohne Lieferwagen!</span>
+  `;
+  elModalBody.appendChild(saleBanner);
+
+  // ------------------------------------------------------------------------
+  // 1. MASSIVHOLZMÖBEL (MIT DIREKTVERKAUF PRO HOLZART & LACKIERUNG)
+  // ------------------------------------------------------------------------
   const massivHeader = document.createElement('div');
   massivHeader.className = 'shop-section-header';
   massivHeader.innerHTML = `
@@ -6943,6 +7436,211 @@ function renderFurnitureStockModal() {
     <span class="lacquer-badge">✨ Lackiert: ${getTotalLacqueredCount()}</span>
   `;
   elModalBody.appendChild(massivHeader);
+
+  const massivStockRows = [];
+  for (const f of FURNITURE) {
+    for (const wId of WOOD_IDS) {
+      const qUn = getUnlacqueredFurnitureCount(f.id, wId);
+      const qLa = getLacqueredFurnitureCount(f.id, wId);
+      const orderedQty = orderedMap.get(`${f.id}::${wId}`) || 0;
+      const hasSurplus = (qUn + qLa) > orderedQty;
+      if (qUn > 0) {
+        massivStockRows.push({
+          key: f.id,
+          wood: wId,
+          qty: qUn,
+          lacquered: false,
+          sprite: f.sprite,
+          title: formatWoodItemName(f.id, wId, false),
+          noOrder: hasSurplus
+        });
+      }
+      if (qLa > 0) {
+        massivStockRows.push({
+          key: f.id,
+          wood: wId,
+          qty: qLa,
+          lacquered: true,
+          sprite: f.sprite,
+          title: formatWoodItemName(f.id, wId, false),
+          noOrder: hasSurplus
+        });
+      }
+    }
+  }
+
+  if (massivStockRows.length > 0) {
+    const stockList = document.createElement('div');
+    stockList.className = 'stock-sell-list';
+
+    for (const item of massivStockRows) {
+      const price = getDirectSalePrice(item.key, item.wood, item.lacquered);
+      const row = document.createElement('div');
+      row.className = `stock-sell-row ${item.noOrder ? 'no-order' : ''}`;
+      row.innerHTML = `
+        <div class="stock-sell-main">
+          <span class="req-thumb-wrap">
+            <img src="${ASSET_FILES[item.sprite]}" class="req-thumb ${item.lacquered ? 'lacquer-shimmer' : ''}" alt="${item.title}">
+            <i class="req-wood-dot wood-${item.wood}" aria-hidden="true"></i>
+          </span>
+          <div class="stock-sell-info">
+            <div class="stock-sell-title">
+              <strong>${item.qty}× ${item.title}</strong>
+              ${item.lacquered ? '<span class="lacquer-badge">✨ lackiert</span>' : ''}
+              ${item.noOrder ? '<span class="no-order-chip">ohne Auftrag</span>' : ''}
+            </div>
+            <div class="stock-sell-sub">${renderWoodBadgeHtml(item.wood)} · Direktverkauf (60 %)</div>
+          </div>
+        </div>
+      `;
+
+      const sellBtn = document.createElement('button');
+      sellBtn.type = 'button';
+      sellBtn.className = 'stock-sell-btn';
+      sellBtn.textContent = `💰 Verkaufen (+${price} CHF)`;
+      sellBtn.addEventListener('click', () => sellStockItem(item.key, item.wood, item.lacquered));
+      row.appendChild(sellBtn);
+      stockList.appendChild(row);
+    }
+    elModalBody.appendChild(stockList);
+  } else {
+    const emptyBox = document.createElement('div');
+    emptyBox.className = 'bauplatz-notice';
+    emptyBox.innerHTML = '<span>🪑</span><span>Aktuell keine fertigen Massivholzmöbel im Lager.</span>';
+    elModalBody.appendChild(emptyBox);
+  }
+
+  // ------------------------------------------------------------------------
+  // 2. PLATTENMÖBEL (AB WERKSTATTSTUFE 2 ODER BEI BESTAND)
+  // ------------------------------------------------------------------------
+  if (state.workshopLevel >= 2 || getTotalPanelFurnitureCount() > 0) {
+    const pfHeader = document.createElement('div');
+    pfHeader.className = 'shop-section-header';
+    pfHeader.innerHTML = `
+      <h3 class="shop-section-title">Plattenmöbel (CNC &amp; Zusammenbau)</h3>
+      <span class="wood-badge wood-badge-platte"><i class="wood-dot wood-platte"></i>${getTotalPanelFurnitureCount()} Stück</span>
+    `;
+    elModalBody.appendChild(pfHeader);
+
+    const pfList = document.createElement('div');
+    pfList.className = 'stock-sell-list';
+    for (const pf of PANEL_FURNITURE) {
+      const q = getItemCount(pf.id);
+      const orderedQty = orderedMap.get(`${pf.id}::platte`) || 0;
+      const noOrder = q > orderedQty;
+      const price = getDirectSalePrice(pf.id, 'platte', false);
+      const row = document.createElement('div');
+      row.className = `stock-sell-row ${q > 0 ? (noOrder ? 'no-order' : '') : 'empty-stock'}`;
+      row.innerHTML = `
+        <div class="stock-sell-main">
+          <span class="req-thumb-wrap">
+            <img src="${ASSET_FILES[pf.sprite]}" class="req-thumb" alt="${pf.name}">
+            <i class="req-wood-dot wood-platte" aria-hidden="true"></i>
+          </span>
+          <div class="stock-sell-info">
+            <div class="stock-sell-title">
+              <strong>${q}× ${pf.name}</strong>
+              ${state.level < pf.reqLevel ? `<span class="card-badge lock">ab Stufe ${pf.reqLevel}</span>` : ''}
+              ${noOrder ? '<span class="no-order-chip">ohne Auftrag</span>' : ''}
+            </div>
+            <div class="stock-sell-sub">${renderWoodBadgeHtml('platte')}</div>
+          </div>
+        </div>
+      `;
+      if (q > 0) {
+        const sellBtn = document.createElement('button');
+        sellBtn.type = 'button';
+        sellBtn.className = 'stock-sell-btn';
+        sellBtn.textContent = `💰 Verkaufen (+${price} CHF)`;
+        sellBtn.addEventListener('click', () => sellStockItem(pf.id, 'platte', false));
+        row.appendChild(sellBtn);
+      } else {
+        const zeroBadge = document.createElement('span');
+        zeroBadge.className = 'card-badge lock';
+        zeroBadge.textContent = '0 im Lager';
+        row.appendChild(zeroBadge);
+      }
+      pfList.appendChild(row);
+    }
+    elModalBody.appendChild(pfList);
+  }
+
+  // ------------------------------------------------------------------------
+  // 3. HOLZ, BRETTER & PLATTENMATERIAL (JEDE VORRÄTIGE WARE VERKAUFBAR)
+  // ------------------------------------------------------------------------
+  const rawHeader = document.createElement('div');
+  rawHeader.className = 'shop-section-header';
+  rawHeader.innerHTML = `<h3 class="shop-section-title">Holz, Bretter &amp; Plattenmaterial</h3>`;
+  elModalBody.appendChild(rawHeader);
+
+  const rawItems = [];
+  for (const key of ['planed', 'dried', 'rough', 'logs']) {
+    for (const wId of WOOD_IDS) {
+      const q = getItemCount(key, wId);
+      if (q > 0) {
+        rawItems.push({
+          key,
+          wood: wId,
+          qty: q,
+          title: formatWoodItemName(key, wId, false),
+          imgPath: getItemImagePath(key, wId)
+        });
+      }
+    }
+  }
+  for (const key of ['cncParts', 'panelCuts', 'panels']) {
+    const q = getItemCount(key);
+    if (q > 0) {
+      rawItems.push({
+        key,
+        wood: 'platte',
+        qty: q,
+        title: ITEM_LABELS[key] || key,
+        imgPath: getItemImagePath(key, 'platte')
+      });
+    }
+  }
+
+  if (rawItems.length > 0) {
+    const rawList = document.createElement('div');
+    rawList.className = 'stock-sell-list';
+    for (const item of rawItems) {
+      const price = getDirectSalePrice(item.key, item.wood, false);
+      const row = document.createElement('div');
+      row.className = 'stock-sell-row';
+      row.innerHTML = `
+        <div class="stock-sell-main">
+          <span class="req-thumb-wrap">
+            <img src="${item.imgPath}" class="req-thumb" alt="${item.title}">
+            <i class="req-wood-dot wood-${item.wood}" aria-hidden="true"></i>
+          </span>
+          <div class="stock-sell-info">
+            <div class="stock-sell-title"><strong>${item.qty}× ${item.title}</strong></div>
+            <div class="stock-sell-sub">${renderWoodBadgeHtml(item.wood)} · Direktverkauf (60 %)</div>
+          </div>
+        </div>
+      `;
+      const sellBtn = document.createElement('button');
+      sellBtn.type = 'button';
+      sellBtn.className = 'stock-sell-btn';
+      sellBtn.textContent = `💰 Verkaufen (+${price} CHF)`;
+      sellBtn.addEventListener('click', () => sellStockItem(item.key, item.wood, false));
+      row.appendChild(sellBtn);
+      rawList.appendChild(row);
+    }
+    elModalBody.appendChild(rawList);
+  } else {
+    const emptyRaw = document.createElement('div');
+    emptyRaw.className = 'bauplatz-notice';
+    emptyRaw.innerHTML = '<span>🪵</span><span>Aktuell keine Stämme, Bretter oder Platten im Lager.</span>';
+    elModalBody.appendChild(emptyRaw);
+  }
+
+  // Kompakte Übersicht aller Massivholzmöbel-Arten
+  const allFurnHeader = document.createElement('div');
+  allFurnHeader.className = 'shop-section-header';
+  allFurnHeader.innerHTML = `<h3 class="shop-section-title">Alle Möbel-Arten (Übersicht)</h3>`;
+  elModalBody.appendChild(allFurnHeader);
 
   const list = document.createElement('div');
   list.className = 'req-list';
@@ -6975,34 +7673,6 @@ function renderFurnitureStockModal() {
     list.appendChild(row);
   }
   elModalBody.appendChild(list);
-
-  // Plattenmöbel-Übersicht (ab Werkstattstufe 2 oder bei Bestand)
-  if (state.workshopLevel >= 2 || getTotalPanelFurnitureCount() > 0) {
-    const pfHeader = document.createElement('div');
-    pfHeader.className = 'shop-section-header';
-    pfHeader.innerHTML = `
-      <h3 class="shop-section-title">Plattenmöbel (CNC &amp; Zusammenbau)</h3>
-      <span class="wood-badge wood-badge-platte"><i class="wood-dot wood-platte"></i>${getTotalPanelFurnitureCount()} Stück</span>
-    `;
-    elModalBody.appendChild(pfHeader);
-
-    const pfList = document.createElement('div');
-    pfList.className = 'req-list';
-    for (const pf of PANEL_FURNITURE) {
-      const q = getItemCount(pf.id);
-      const row = document.createElement('div');
-      row.className = `req-row ${q > 0 ? 'ok' : ''}`;
-      row.innerHTML = `
-        <span class="req-item-wrap">
-          <img src="${ASSET_FILES[pf.sprite]}" class="req-thumb" alt="">
-          <span>${pf.name} ${state.level < pf.reqLevel ? '(ab Stufe ' + pf.reqLevel + ')' : ''}</span>
-        </span>
-        <span class="wood-badge wood-badge-platte" style="opacity:${q > 0 ? 1 : 0.45}"><i class="wood-dot wood-platte"></i>${q}</span>
-      `;
-      pfList.appendChild(row);
-    }
-    elModalBody.appendChild(pfList);
-  }
 
   const btnRow = document.createElement('div');
   btnRow.className = 'modal-btn-row';
@@ -7076,10 +7746,10 @@ function renderHelpModal() {
   const steps = document.createElement('div');
   steps.className = 'help-steps';
   steps.innerHTML = `
-    <div class="help-step"><strong>1. Vorausplanen &amp; Lieferzeiten</strong>Stämme, Platten &amp; Kleinmaterial (Leim, Schrauben, Dübel) brauchen Lieferzeit («Unterwegs») – rechtzeitig nachbestellen!</div>
-    <div class="help-step"><strong>2. Massivholz &amp; Platten</strong>Sägen → Trocknen → Hobeln → Möbel bauen (braucht Kleinmaterial!). Ab St.2: Plattenmaterial &amp; Lackieranlage ✨ (+40 % CHF).</div>
-    <div class="help-step"><strong>3. Auslieferung mit Lieferwagen</strong>Beim Abgeben fährt ein freier Jungschreiner (⭐) oder Erfahrener (👑, ×0.75) den Auftrag aus – Lehrlinge (🎓) dürfen nicht liefern!</div>
-    <div class="help-step"><strong>4. Team &amp; Kamera</strong>Stelle Mitarbeitende ein und bilde sie weiter. Mit 1 Finger (oder Maus) verschieben, mit 2 Fingern (oder Mausrad) zoomen!</div>
+    <div class="help-step"><strong>1. Vorausplanen &amp; Lieferzeiten</strong>Stämme, Platten &amp; Kleinmaterial (Leim, Schrauben, Dübel) brauchen Lieferzeit («Unterwegs») – der Lastwagen fährt über die vordere Spur ans Holzlager.</div>
+    <div class="help-step"><strong>2. Massivholz, Platten &amp; Direktverkauf</strong>Sägen → Trocknen → Hobeln → Möbel bauen. Ware ohne Auftrag kannst du im Lager (oben rechts auf «Möbel») direkt für 60 % verkaufen!</div>
+    <div class="help-step"><strong>3. Auslieferung mit Lieferwagen</strong>Beim Abgeben fährt ein freier Jungschreiner (⭐) oder Erfahrener (👑, ×0.75) über die hintere Spur raus – Lehrlinge (🎓) dürfen nicht liefern!</div>
+    <div class="help-step"><strong>4. Team, Namen &amp; Kamera</strong>Gib deinen Mitarbeitenden eigene Namen (im Shop per ✏️ jederzeit änderbar). Mit 1 Finger verschieben, mit 2 Fingern zoomen!</div>
   `;
   elModalBody.appendChild(steps);
 
@@ -7091,6 +7761,7 @@ function renderHelpModal() {
       <span class="stat-chip good">Werkstatt: St.${curWs.level} ${curWs.name}</span>
       <span class="stat-chip">Team: ${state.team.length} / ${curWs.maxWorkers}</span>
       <span class="stat-chip">Gelieferte Aufträge: ${state.stats.ordersCompleted}</span>
+      <span class="stat-chip">Direktverkäufe: ${state.stats.directSales || 0}</span>
       <span class="stat-chip">Gebaute Möbel: ${state.stats.furnitureBuilt}</span>
       <span class="stat-chip">Lackiert: ✨ ${state.stats.furnitureLacquered || 0}</span>
       <span class="stat-chip">Zeitfaktor: ×${TIME_SCALE} (Tempo ×${SPEED})</span>

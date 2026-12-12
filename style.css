@@ -2273,6 +2273,289 @@ html, body {
   color: #7a4b1f;
 }
 
+/* ==========================================================================
+   v0.7 – MITARBEITER UMBENENNEN, HINWEIS OHNE AUFTRAG & DIREKTVERKAUF IM LAGER
+   ========================================================================== */
+.team-name-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.team-rename-btn {
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  border: 2px solid #b8843f;
+  background: linear-gradient(180deg, #fff9e6 0%, #f1dcb0 100%);
+  color: #5b320b;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 900;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 2px 0 rgba(126, 73, 32, 0.2);
+}
+
+.team-rename-btn:active {
+  transform: scale(0.96);
+}
+
+.team-rename-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.team-rename-input {
+  flex: 1;
+  min-width: 140px;
+  min-height: 42px;
+  padding: 6px 11px;
+  border-radius: 10px;
+  border: 2.5px solid #9e6e35;
+  background: #ffffff;
+  color: var(--text-dark);
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  outline: none;
+}
+
+.team-rename-input:focus {
+  border-color: #2f8a22;
+  box-shadow: 0 0 0 3px rgba(47, 138, 34, 0.2);
+}
+
+.team-rename-save-btn {
+  min-height: 42px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 2px solid var(--green-edge);
+  background: linear-gradient(180deg, var(--green-top) 0%, var(--green-bot) 100%);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 900;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 2px 0 var(--green-edge);
+}
+
+.team-rename-save-btn:disabled {
+  background: #cfc2ab;
+  border-color: #8f8069;
+  color: #665a49;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.team-rename-icon-btn,
+.team-rename-cancel-btn {
+  min-width: 42px;
+  min-height: 42px;
+  border-radius: 10px;
+  border: 2px solid #9d7544;
+  background: linear-gradient(180deg, #fff6dd 0%, #edd49f 100%);
+  color: #5b320b;
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 900;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.team-rename-cancel-btn {
+  border-color: #a63d2f;
+  background: linear-gradient(180deg, #ffe5e0 0%, #f5c0b6 100%);
+  color: #7d1e12;
+}
+
+.hire-name-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hire-char-count {
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--text-soft);
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: #efe0bd;
+  border: 1.5px solid #c9a165;
+}
+
+.hire-name-error {
+  font-size: 13px;
+  font-weight: 800;
+  color: #9e1c0e;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #ffe3dc;
+  border: 1.5px solid #d45b47;
+}
+
+/* Hinweis-Zeile in der Auftragstafel für Ware ohne Auftrag */
+.unordered-stock-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 13px;
+  border-radius: 14px;
+  background: linear-gradient(90deg, #fff7d9 0%, #fde7a6 100%);
+  border: 2.5px solid #cc8918;
+  color: #5a3104;
+  font-size: 14px;
+  font-weight: 800;
+  box-shadow: 0 3px 8px rgba(130, 82, 10, 0.14);
+}
+
+.unordered-stock-text {
+  flex: 1;
+  min-width: 210px;
+  line-height: 1.3;
+}
+
+.unordered-stock-btn {
+  min-height: 44px;
+  padding: 7px 14px;
+  border-radius: 11px;
+  border: 2.5px solid var(--amber-edge);
+  background: linear-gradient(180deg, var(--amber-top) 0%, var(--amber-bot) 100%);
+  color: #462200;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: inset 0 2px 0 rgba(255, 245, 195, 0.55), 0 3px 0 var(--amber-edge);
+  white-space: nowrap;
+}
+
+.unordered-stock-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--amber-edge);
+}
+
+/* Lager & Direktverkauf */
+.direct-sale-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 13px;
+  border-radius: 13px;
+  background: linear-gradient(90deg, #fff8de 0%, #f8e5b4 100%);
+  border: 2px solid #cc9642;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #563109;
+}
+
+.stock-sell-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stock-sell-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  background: #fffaf0;
+  border: 2px solid #cfa56a;
+  box-shadow: 0 2px 0 rgba(126, 73, 32, 0.14);
+}
+
+.stock-sell-row.no-order {
+  border-color: #d18d1b;
+  background: linear-gradient(180deg, #fffdf4 0%, #fff2cc 100%);
+}
+
+.stock-sell-row.empty-stock {
+  opacity: 0.65;
+  background: #f5ebd4;
+}
+
+.stock-sell-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 200px;
+}
+
+.stock-sell-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.stock-sell-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 900;
+  color: var(--text-dark);
+}
+
+.stock-sell-sub {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text-soft);
+}
+
+.no-order-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: #ffe094;
+  border: 1.5px solid #c27b10;
+  color: #5d3200;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.stock-sell-btn {
+  min-height: 46px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 2.5px solid var(--amber-edge);
+  background: linear-gradient(180deg, var(--amber-top) 0%, var(--amber-bot) 100%);
+  color: #462200;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: inset 0 2px 0 rgba(255, 245, 195, 0.55), 0 3px 0 var(--amber-edge);
+  white-space: nowrap;
+}
+
+.stock-sell-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--amber-edge);
+}
+
 /* Responsive Anpassung für kleinere Tablets & Bildschirme */
 @media (max-width: 1020px) {
   #top-hud {
