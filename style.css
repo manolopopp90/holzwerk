@@ -3420,6 +3420,265 @@ html, body {
   animation: popModal 0.16s ease-out;
 }
 
+/* ==========================================================================
+   v0.11 – PLÄNE, LASERGRAVUR, 3D-DRUCKER & FILAMENT
+   ========================================================================== */
+.inv-slot-plan {
+  border-color: #2f5e8e;
+  background: linear-gradient(180deg, #eff7ff 0%, #cfe4fb 100%);
+}
+
+.inv-slot-engraved {
+  border-color: #9e3522;
+  background: linear-gradient(180deg, #fff3ed 0%, #f9d7c5 100%);
+}
+
+.inv-slot-print3d {
+  border-color: #b85d12;
+  background: linear-gradient(180deg, #fff6e8 0%, #fadbb2 100%);
+}
+
+.inv-slot-filament {
+  border-color: #a65514;
+}
+
+.wood-dot.wood-3d {
+  background: #f0832a;
+}
+
+.wood-dot.wood-plan {
+  background: #3d7ec2;
+}
+
+.wood-badge-3d {
+  background: #ffe7ce;
+  border-color: #c26415;
+  color: #693004;
+}
+
+.wood-badge-plan {
+  background: #dceeff;
+  border-color: #2f659e;
+  color: #163d66;
+}
+
+.order-wood-tag.wood-3d {
+  background: #f0832a;
+  color: #ffffff;
+}
+
+.order-wood-tag.wood-plan {
+  background: #3d7ec2;
+  color: #ffffff;
+}
+
+.req-wood-dot.wood-3d {
+  background: #f0832a;
+}
+
+.req-wood-dot.wood-plan {
+  background: #3d7ec2;
+}
+
+.plan-lock-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(25, 58, 96, 0.48);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 28px;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
+.plan-missing-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: #e3f1ff;
+  border: 2px solid #3c74ad;
+  color: #173d66;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.order-plan-tag {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #2f6ca8;
+  color: #ffffff;
+  border: 1.8px solid #fff8e2;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.28);
+}
+
+.order-plan-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #e6f2ff;
+  border: 1.6px solid #4d85be;
+  color: #18416b;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.order-plan-strip.has-plan {
+  background: #dff5df;
+  border-color: #499944;
+  color: #1c5716;
+}
+
+.order-type-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: #ffe9cf;
+  border: 1.5px solid #cf8234;
+  color: #6b3406;
+  font-size: 11.5px;
+  font-weight: 900;
+}
+
+.order-type-pill.is-laser {
+  background: #ffe3dc;
+  border-color: #c84b31;
+  color: #7c1f0e;
+}
+
+.order-type-pill.is-3d {
+  background: #ffebd6;
+  border-color: #d47119;
+  color: #6e3504;
+}
+
+.bonus-3d-toggle {
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 10px;
+  border-radius: 11px;
+  border: 2px solid #c97a28;
+  background: linear-gradient(180deg, #fff7e9 0%, #f8e0be 100%);
+  color: #5e2f05;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.bonus-3d-toggle:active {
+  transform: scale(0.98);
+}
+
+.bonus-3d-toggle.active {
+  border-color: #2f8a22;
+  background: linear-gradient(180deg, #ecffe1 0%, #ccf2b5 100%);
+  color: #194d10;
+}
+
+.bonus-3d-toggle-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  text-align: left;
+}
+
+.bonus-3d-toggle-left img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.bonus-3d-pill {
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: rgba(94, 47, 5, 0.14);
+  font-size: 11.5px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.bonus-3d-toggle.active .bonus-3d-pill {
+  background: #2f8a22;
+  color: #ffffff;
+}
+
+.bonus-3d-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #fff1dc;
+  border: 1.6px solid #d48228;
+  color: #6b3504;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.bonus-3d-strip.active {
+  background: #e6f9d8;
+  border-color: #469b2d;
+  color: #1c5712;
+}
+
+.handles3d-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: #ffe7c4;
+  border: 1.5px solid #cc7218;
+  color: #6e3402;
+  font-size: 11px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.plan-card-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: #dceeff;
+  border: 1.5px solid #3c74ad;
+  color: #173d66;
+  font-size: 11px;
+  font-weight: 900;
+}
+
 /* Responsive Anpassung für kleinere Tablets & Bildschirme */
 @media (max-width: 1020px) {
   #top-hud {

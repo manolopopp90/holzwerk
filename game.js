@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Holzwerk – Schreinerspiel (v0.10 – Nur gekaufte Maschinen sichtbar)
+   Holzwerk – Schreinerspiel (v0.11 – Lasergravur, 3D-Drucker, CAD & Pläne)
    Reines HTML5 + Canvas 2D, offline, Touch-first, isometrische Werkstatt
    ========================================================================== */
 
@@ -90,7 +90,15 @@ const ASSET_FILES = {
   platten: 'assets/platten.png',
   plattenfraese: 'assets/plattenfraese.png',
   lackieranlage: 'assets/lackieranlage.png',
-  moebel_korpus: 'assets/moebel_korpus.png'
+  moebel_korpus: 'assets/moebel_korpus.png',
+  zeichenbrett: 'assets/zeichenbrett.png',
+  computer_cad: 'assets/computer_cad.png',
+  laser: 'assets/laser.png',
+  drucker3d: 'assets/drucker3d.png',
+  ware_plan: 'assets/ware_plan.png',
+  ware_graviert: 'assets/ware_graviert.png',
+  ware_3d: 'assets/ware_3d.png',
+  mat_filament: 'assets/mat_filament.png'
 };
 
 // Harmonische Grössen & Boden-Anker (y = Bodenkontakt-Mitte für Tiefensortierung)
@@ -135,7 +143,15 @@ const SPRITE_CONFIG = {
   platten: { targetH: 74, anchorY: 0.85, shadowW: 82, shadowH: 26 },
   plattenfraese: { targetH: 152, anchorY: 0.86, shadowW: 118, shadowH: 40 },
   lackieranlage: { targetH: 156, anchorY: 0.85, shadowW: 138, shadowH: 46 },
-  moebel_korpus: { targetH: 72, anchorY: 0.86, shadowW: 66, shadowH: 22 }
+  moebel_korpus: { targetH: 72, anchorY: 0.86, shadowW: 66, shadowH: 22 },
+  zeichenbrett: { targetH: 136, anchorY: 0.86, shadowW: 112, shadowH: 38 },
+  computer_cad: { targetH: 138, anchorY: 0.86, shadowW: 120, shadowH: 40 },
+  laser: { targetH: 142, anchorY: 0.86, shadowW: 118, shadowH: 40 },
+  drucker3d: { targetH: 144, anchorY: 0.86, shadowW: 112, shadowH: 38 },
+  ware_plan: { targetH: 64, anchorY: 0.86, shadowW: 54, shadowH: 18 },
+  ware_graviert: { targetH: 64, anchorY: 0.86, shadowW: 54, shadowH: 18 },
+  ware_3d: { targetH: 64, anchorY: 0.86, shadowW: 54, shadowH: 18 },
+  mat_filament: { targetH: 64, anchorY: 0.86, shadowW: 52, shadowH: 18 }
 };
 
 const IMAGES = {};
@@ -187,6 +203,39 @@ const MACHINES = {
       { level: 3, name: 'Formatkreissäge', desc: 'Schnelle, exakte Möbelzuschnitte', factor: 0.4, cost: 1200, reqLevel: 2, sprite: 'm3_formatkreissaege' },
       { level: 4, name: 'CNC-Fräse', desc: 'Hightech-Schreinerei in Rekordzeit', factor: 0.15, cost: 4000, reqLevel: 4, sprite: 'm4_cnc' }
     ]
+  },
+  drafting: {
+    id: 'drafting',
+    title: 'Zeichnungsbrett / CAD',
+    actionVerb: 'Plan zeichnen',
+    baseTime: 40,
+    startsUnbuilt: true,
+    levels: [
+      { level: 1, name: 'Zeichnungsbrett', desc: 'Zeichnet Baupläne für Bank, Tisch, Schrank, Küche & Korpus (auch für Lehrlinge)', factor: 1.0, cost: 600, reqLevel: 1, reqWorkshop: 1, sprite: 'zeichenbrett' },
+      { level: 2, name: 'Computer / CAD', desc: 'Digitale Baupläne direkt am Bildschirm – viel schneller (×0.4)!', factor: 0.4, cost: 3500, reqLevel: 1, reqWorkshop: 2, sprite: 'computer_cad' }
+    ]
+  },
+  laser: {
+    id: 'laser',
+    title: 'Lasergravurmaschine',
+    actionVerb: 'Gravieren',
+    baseTime: 60,
+    startsUnbuilt: true,
+    autoMachine: true,
+    levels: [
+      { level: 1, name: 'Lasergravurmaschine', desc: 'Graviert gehobelte Bretter selbstständig zu Schildern & Untersetzern', factor: 1.0, cost: 2800, reqLevel: 1, reqWorkshop: 2, sprite: 'laser' }
+    ]
+  },
+  printer3d: {
+    id: 'printer3d',
+    title: '3D-Drucker',
+    actionVerb: '3D-Drucken',
+    baseTime: 75,
+    startsUnbuilt: true,
+    autoMachine: true,
+    levels: [
+      { level: 1, name: '3D-Drucker', desc: 'Druckt selbstständig Möbelgriffe, Figuren & Haken aus Filament', factor: 1.0, cost: 2200, reqLevel: 1, reqWorkshop: 2, sprite: 'drucker3d' }
+    ]
   }
 };
 
@@ -205,7 +254,7 @@ const WORKSHOPS = [
   {
     level: 2,
     name: 'Erweiterte Werkstatt',
-    desc: 'Mehr Platz, bis zu 3 Mitarbeitende, Eiche, Plattenmaterial & Lackieranlage frei, +10 % Tempo!',
+    desc: 'Mehr Platz, bis zu 4 Mitarbeitende, Eiche, Plattenmaterial, Lackieranlage, CAD, Laser & 3D-Drucker frei, +10 % Tempo!',
     bgKey: 'bg_werkstatt_2',
     cost: 2500,
     reqLevel: 3,
@@ -216,7 +265,7 @@ const WORKSHOPS = [
   {
     level: 3,
     name: 'Moderne Produktionshalle',
-    desc: 'Riesige Halle, bis zu 5 Mitarbeitende, edler Nussbaum frei & alle Arbeiten +20 % schneller!',
+    desc: 'Riesige Halle, bis zu 6 Mitarbeitende, edler Nussbaum frei & alle Arbeiten +20 % schneller!',
     bgKey: 'bg_werkstatt_3',
     cost: 9000,
     reqLevel: 6,
@@ -402,10 +451,25 @@ function getWoodStockTotal(stockObj) {
 }
 
 function formatWoodItemName(key, woodId = 'fichte', plural = false) {
+  if (key === 'print3d') {
+    return plural ? '3D-Druck-Teile' : '3D-Druck-Teil';
+  }
+  if (typeof key === 'string' && key.startsWith('plan_')) {
+    const pInfo = PLAN_TYPES_BY_ID[key.slice(5)];
+    if (pInfo) return plural ? `Pläne ${pInfo.shortName}` : pInfo.name;
+  }
   if (PANEL_ITEM_KEYS.has(key)) {
     return plural ? (ITEM_PLURAL[key] || key) : (ITEM_LABELS[key] || key);
   }
   const w = WOOD_TYPES[woodId] || WOOD_TYPES.fichte;
+  if (key === 'engraved') {
+    const mapEng = {
+      fichte: ['Graviertes Fichten-Schild', 'Gravierte Fichten-Schilder'],
+      eiche: ['Graviertes Eichen-Schild', 'Gravierte Eichen-Schilder'],
+      nuss: ['Graviertes Nussbaum-Schild', 'Gravierte Nussbaum-Schilder']
+    };
+    return (mapEng[woodId] || mapEng.fichte)[plural ? 1 : 0];
+  }
   if (key === 'logs') {
     const base = woodId === 'fichte' ? 'Fichten' : woodId === 'eiche' ? 'Eichen' : 'Nussbaum';
     return base + (plural ? 'stämme' : 'stamm');
@@ -467,9 +531,10 @@ function formatWoodItemName(key, woodId = 'fichte', plural = false) {
 }
 
 // ==========================================================================
-// KLEINMATERIAL (v0.6 – LEIM, SCHRAUBEN, DÜBEL)
+// KLEINMATERIAL (v0.6 – LEIM, SCHRAUBEN, DÜBEL; v0.11 – FILAMENT)
 // ==========================================================================
-const SUPPLY_IDS = ['leim', 'schrauben', 'duebel'];
+const SUPPLY_IDS = ['leim', 'schrauben', 'duebel', 'filament'];
+const WOOD_SUPPLY_IDS = ['leim', 'schrauben', 'duebel'];
 
 const SUPPLIES = {
   leim: {
@@ -480,6 +545,7 @@ const SUPPLIES = {
     packQty: 100,
     price: 60,
     startQty: 20,
+    lowThreshold: SUPPLY_LOW_THRESHOLD,
     sprite: 'mat_leim',
     desc: 'Starker Holzleim für stabile Verbindungen (100 Einheiten pro Paket).'
   },
@@ -491,6 +557,7 @@ const SUPPLIES = {
     packQty: 100,
     price: 40,
     startQty: 40,
+    lowThreshold: SUPPLY_LOW_THRESHOLD,
     sprite: 'mat_schrauben',
     desc: 'Holzschrauben für Beschläge, Rückwände und Rahmen (100 Stk. pro Paket).'
   },
@@ -502,8 +569,22 @@ const SUPPLIES = {
     packQty: 100,
     price: 30,
     startQty: 30,
+    lowThreshold: SUPPLY_LOW_THRESHOLD,
     sprite: 'mat_duebel',
     desc: 'Holzdübel für passgenaue, unsichtbare Verbindungen (100 Stk. pro Paket).'
+  },
+  filament: {
+    id: 'filament',
+    name: 'Filament',
+    unit: 'Einheiten',
+    shortUnit: 'Einh.',
+    packQty: 10,
+    price: 50,
+    startQty: 0,
+    lowThreshold: 4,
+    forPrinter3d: true,
+    sprite: 'mat_filament',
+    desc: '1 Rolle = 10 Einheiten Filament für den 3D-Drucker (2 Einheiten pro Druck).'
   }
 };
 
@@ -670,13 +751,145 @@ const PANEL_FURNITURE = [
 const PANEL_FURNITURE_BY_ID = Object.fromEntries(PANEL_FURNITURE.map(f => [f.id, f]));
 const PANEL_ITEM_KEYS = new Set(['panels', 'panelCuts', 'cncParts', ...PANEL_FURNITURE.map(f => f.id)]);
 
+// ==========================================================================
+// v0.11 – PLÄNE, LASERGRAVUR & 3D-DRUCKER
+// ==========================================================================
+const PLAN_DRAW_BASE_TIME = 40;
+const LASER_BASE_TIME = 60;
+const PRINTER3D_BASE_TIME = 75;
+const AUTO_START_BASE_TIME = 3;
+const PRINTER3D_FILAMENT_COST = 2;
+const ENGRAVED_BASE_VALUE = 90;
+const ENGRAVED_BASE_XP = 24;
+const PRINT3D_BASE_VALUE = 70;
+const PRINT3D_BASE_XP = 20;
+const PLAN_DIRECT_SALE_VALUE = 45;
+const HANDLES_3D_BONUS_MONEY = 0.15; // +15 % Ertrag für Schrank/Küche mit 3D-Griffen
+const HANDLES_3D_ELIGIBLE = new Set(['schrank', 'kueche']);
+
+const PLAN_TYPES = [
+  { id: 'bank',    name: 'Plan Bank',                 shortName: 'Bank',   reqWorkshop: 1, appliesTo: ['bank'], sprite: 'moebel_bank', desc: 'Bauplan für die stabile Sitzbank' },
+  { id: 'tisch',   name: 'Plan Tisch',                shortName: 'Tisch',  reqWorkshop: 1, appliesTo: ['tisch'], sprite: 'moebel_tisch', desc: 'Bauplan für den grossen Esstisch' },
+  { id: 'schrank', name: 'Plan Schrank',              shortName: 'Schrank', reqWorkshop: 1, appliesTo: ['schrank'], sprite: 'moebel_schrank', desc: 'Bauplan für den geräumigen Bauernschrank' },
+  { id: 'kueche',  name: 'Plan Küche',                shortName: 'Küche',  reqWorkshop: 1, appliesTo: ['kueche'], sprite: 'moebel_kueche', desc: 'Bauplan für die massgeschneiderte Traumküche' },
+  { id: 'korpus',  name: 'Plan Korpus/Einbauschrank', shortName: 'Korpus', reqWorkshop: 2, appliesTo: ['sideboard', 'kuechenkorpus', 'einbauschrank'], sprite: 'moebel_korpus', desc: 'Bauplan für Sideboard, Küchenkorpus & Einbauschrank' }
+];
+const PLAN_TYPES_BY_ID = Object.fromEntries(PLAN_TYPES.map(p => [p.id, p]));
+
+function getRequiredPlanId(furnitureId) {
+  if (furnitureId === 'bank') return 'bank';
+  if (furnitureId === 'tisch') return 'tisch';
+  if (furnitureId === 'schrank') return 'schrank';
+  if (furnitureId === 'kueche') return 'kueche';
+  if (furnitureId === 'sideboard' || furnitureId === 'kuechenkorpus' || furnitureId === 'einbauschrank') return 'korpus';
+  return null;
+}
+
+function getPlanCount(planId) {
+  if (!state || !state.inv || !state.inv.plans) return 0;
+  return Math.max(0, Math.floor(Number(state.inv.plans[planId]) || 0));
+}
+
+function getTotalPlansCount() {
+  if (!state || !state.inv || !state.inv.plans) return 0;
+  let sum = 0;
+  for (const p of PLAN_TYPES) {
+    sum += getPlanCount(p.id);
+  }
+  return sum;
+}
+
+function addPlan(planId, qty = 1) {
+  if (!PLAN_TYPES_BY_ID[planId]) return;
+  if (!state.inv.plans) state.inv.plans = {};
+  state.inv.plans[planId] = Math.max(0, (state.inv.plans[planId] || 0) + qty);
+  flashInventorySlot('plans');
+}
+
+function removePlan(planId, qty = 1) {
+  if (!state.inv.plans || !PLAN_TYPES_BY_ID[planId]) return;
+  state.inv.plans[planId] = Math.max(0, (state.inv.plans[planId] || 0) - qty);
+}
+
+function isPrint3dItem(key) {
+  return key === 'print3d';
+}
+
+function isEngravedItem(key) {
+  return key === 'engraved';
+}
+
+function isNonWoodItem(key) {
+  return PANEL_ITEM_KEYS.has(key) || key === 'print3d' || (typeof key === 'string' && key.startsWith('plan_'));
+}
+
+function isDraftingUnlocked() {
+  return Boolean(state && state.machines && (state.machines.drafting || 0) >= 1);
+}
+
+function isLaserUnlocked() {
+  return Boolean(state && state.machines && (state.machines.laser || 0) >= 1);
+}
+
+function isPrinter3dUnlocked() {
+  return Boolean(state && state.machines && (state.machines.printer3d || 0) >= 1);
+}
+
+function getHandles3dCount(key, woodId = null) {
+  if (!HANDLES_3D_ELIGIBLE.has(key) || !state || !state.inv || !state.inv.handles3dFurniture) return 0;
+  const stock = state.inv.handles3dFurniture[key];
+  if (!stock) return 0;
+  if (woodId) {
+    const raw = Math.max(0, Math.floor(Number(stock[woodId]) || 0));
+    const maxPossible = getUnlacqueredFurnitureCount(key, woodId) + getLacqueredFurnitureCount(key, woodId);
+    return Math.min(raw, maxPossible);
+  }
+  let total = 0;
+  for (const wId of WOOD_IDS) {
+    total += getHandles3dCount(key, wId);
+  }
+  return total;
+}
+
+function addHandles3d(key, woodId, qty = 1) {
+  if (!HANDLES_3D_ELIGIBLE.has(key)) return;
+  const w = WOOD_TYPES[woodId] ? woodId : 'fichte';
+  if (!state.inv.handles3dFurniture) {
+    state.inv.handles3dFurniture = { schrank: createWoodStock(), kueche: createWoodStock() };
+  }
+  if (!state.inv.handles3dFurniture[key]) state.inv.handles3dFurniture[key] = createWoodStock();
+  const maxPossible = getUnlacqueredFurnitureCount(key, w) + getLacqueredFurnitureCount(key, w);
+  state.inv.handles3dFurniture[key][w] = Math.min(maxPossible, (state.inv.handles3dFurniture[key][w] || 0) + qty);
+}
+
+function clampHandles3d(key, woodId) {
+  if (!HANDLES_3D_ELIGIBLE.has(key) || !state || !state.inv || !state.inv.handles3dFurniture || !state.inv.handles3dFurniture[key]) return;
+  const w = WOOD_TYPES[woodId] ? woodId : 'fichte';
+  const maxPossible = getUnlacqueredFurnitureCount(key, w) + getLacqueredFurnitureCount(key, w);
+  if ((state.inv.handles3dFurniture[key][w] || 0) > maxPossible) {
+    state.inv.handles3dFurniture[key][w] = maxPossible;
+  }
+}
+
+function consumeHandles3d(key, woodId, qty = 1) {
+  if (!HANDLES_3D_ELIGIBLE.has(key) || !state || !state.inv || !state.inv.handles3dFurniture || !state.inv.handles3dFurniture[key]) return;
+  const w = WOOD_TYPES[woodId] ? woodId : 'fichte';
+  state.inv.handles3dFurniture[key][w] = Math.max(0, (state.inv.handles3dFurniture[key][w] || 0) - qty);
+}
+
 function isPanelItem(key) {
   return PANEL_ITEM_KEYS.has(key);
 }
 
 function isStationBuilt(stationId) {
-  if (!BUILDINGS[stationId]) return true;
-  return Boolean(state && state.buildings && state.buildings[stationId]);
+  if (BUILDINGS[stationId]) {
+    return Boolean(state && state.buildings && state.buildings[stationId]);
+  }
+  const m = MACHINES[stationId];
+  if (m && m.startsUnbuilt) {
+    return Boolean(state && state.machines && (state.machines[stationId] || 0) >= 1);
+  }
+  return true;
 }
 
 function isPanelChainUnlocked() {
@@ -708,7 +921,9 @@ const ITEM_LABELS = {
   kueche: 'Küche',
   sideboard: 'Sideboard',
   kuechenkorpus: 'Küchenkorpus',
-  einbauschrank: 'Einbauschrank'
+  einbauschrank: 'Einbauschrank',
+  engraved: 'Graviertes Schild',
+  print3d: '3D-Druck-Teil'
 };
 
 const ITEM_PLURAL = {
@@ -728,7 +943,9 @@ const ITEM_PLURAL = {
   kueche: 'Küchen',
   sideboard: 'Sideboards',
   kuechenkorpus: 'Küchenkorpusse',
-  einbauschrank: 'Einbauschränke'
+  einbauschrank: 'Einbauschränke',
+  engraved: 'Gravierte Schilder',
+  print3d: '3D-Druck-Teile'
 };
 
 const LEVEL_XP = [0, 100, 260, 500, 860, 1350, 2000, 2800, 3800];
@@ -747,7 +964,7 @@ const CUSTOMERS = [
 // Gleiche Perspektive, Tor immer hinten rechts; eigene Positionen pro Stufe
 // ==========================================================================
 const STATION_IDS = ['lumberyard', 'saw', 'drying', 'planer', 'workbench'];
-const ALL_JOB_STATION_IDS = ['saw', 'drying', 'planer', 'workbench', 'panelSaw', 'paintBooth'];
+const ALL_JOB_STATION_IDS = ['saw', 'drying', 'planer', 'workbench', 'panelSaw', 'paintBooth', 'drafting', 'laser', 'printer3d'];
 
 const WORKSHOP_LAYOUTS = {
   1: {
@@ -755,6 +972,7 @@ const WORKSHOP_LAYOUTS = {
       lumberyard: { id: 'lumberyard', name: 'Holzlager', x: 1020, y: 544, workX: 934, workY: 554, hitRadius: 84 },
       saw:        { id: 'saw', name: 'Sägerei', x: 756, y: 600, workX: 682, workY: 606, hitRadius: 88 },
       drying:     { id: 'drying', name: 'Trocknung', x: 575, y: 456, workX: 642, workY: 478, hitRadius: 88 },
+      drafting:   { id: 'drafting', name: 'Zeichnungsbrett', x: 454, y: 468, workX: 514, workY: 492, hitRadius: 82 },
       planer:     { id: 'planer', name: 'Hobelstation', x: 376, y: 536, workX: 462, workY: 548, hitRadius: 86 },
       workbench:  { id: 'workbench', name: 'Möbelwerkstatt', x: 552, y: 622, workX: 636, workY: 626, hitRadius: 92 }
     },
@@ -790,16 +1008,19 @@ const WORKSHOP_LAYOUTS = {
   },
   2: {
     stations: {
-      lumberyard: { id: 'lumberyard', name: 'Holzlager', x: 1034, y: 510, workX: 946, workY: 528, hitRadius: 84 },
-      panelYard:  { id: 'panelYard', name: 'Plattenlager', x: 910, y: 586, workX: 834, workY: 576, hitRadius: 82 },
-      saw:        { id: 'saw', name: 'Sägerei', x: 748, y: 588, workX: 676, workY: 570, hitRadius: 88 },
-      drying:     { id: 'drying', name: 'Trocknung', x: 626, y: 418, workX: 612, workY: 470, hitRadius: 86 },
-      paintBooth: { id: 'paintBooth', name: 'Lackieranlage', x: 474, y: 452, workX: 544, workY: 478, hitRadius: 88 },
-      planer:     { id: 'planer', name: 'Hobelstation', x: 324, y: 518, workX: 412, workY: 526, hitRadius: 84 },
-      panelSaw:   { id: 'panelSaw', name: 'Plattenfräse', x: 420, y: 614, workX: 494, workY: 592, hitRadius: 84 },
-      workbench:  { id: 'workbench', name: 'Möbelwerkstatt', x: 614, y: 652, workX: 662, workY: 602, hitRadius: 90 }
+      lumberyard: { id: 'lumberyard', name: 'Holzlager', x: 1048, y: 510, workX: 960, workY: 528, hitRadius: 84 },
+      panelYard:  { id: 'panelYard', name: 'Plattenlager', x: 916, y: 584, workX: 838, workY: 574, hitRadius: 82 },
+      saw:        { id: 'saw', name: 'Sägerei', x: 730, y: 520, workX: 668, workY: 526, hitRadius: 86 },
+      drying:     { id: 'drying', name: 'Trocknung', x: 624, y: 408, workX: 612, workY: 462, hitRadius: 86 },
+      paintBooth: { id: 'paintBooth', name: 'Lackieranlage', x: 468, y: 438, workX: 536, workY: 468, hitRadius: 86 },
+      drafting:   { id: 'drafting', name: 'Zeichnungsbrett', x: 368, y: 502, workX: 426, workY: 526, hitRadius: 82 },
+      planer:     { id: 'planer', name: 'Hobelstation', x: 246, y: 524, workX: 330, workY: 536, hitRadius: 84 },
+      panelSaw:   { id: 'panelSaw', name: 'Plattenfräse', x: 414, y: 620, workX: 488, workY: 598, hitRadius: 84 },
+      laser:      { id: 'laser', name: 'Lasergravur', x: 562, y: 534, workX: 626, workY: 546, hitRadius: 82 },
+      workbench:  { id: 'workbench', name: 'Möbelwerkstatt', x: 590, y: 650, workX: 654, workY: 604, hitRadius: 90 },
+      printer3d:  { id: 'printer3d', name: '3D-Drucker', x: 772, y: 636, workX: 720, workY: 604, hitRadius: 82 }
     },
-    hub: { x: 638, y: 530 },
+    hub: { x: 652, y: 566 },
     strollSpots: [
       { x: 590, y: 518 },
       { x: 696, y: 520 },
@@ -831,16 +1052,19 @@ const WORKSHOP_LAYOUTS = {
   },
   3: {
     stations: {
-      lumberyard: { id: 'lumberyard', name: 'Holzlager', x: 1058, y: 502, workX: 974, workY: 520, hitRadius: 88 },
+      lumberyard: { id: 'lumberyard', name: 'Holzlager', x: 1064, y: 502, workX: 978, workY: 520, hitRadius: 88 },
       panelYard:  { id: 'panelYard', name: 'Plattenlager', x: 946, y: 574, workX: 868, workY: 566, hitRadius: 86 },
-      saw:        { id: 'saw', name: 'Sägerei', x: 778, y: 580, workX: 706, workY: 566, hitRadius: 90 },
-      drying:     { id: 'drying', name: 'Trocknung', x: 648, y: 414, workX: 636, workY: 468, hitRadius: 88 },
-      paintBooth: { id: 'paintBooth', name: 'Lackieranlage', x: 476, y: 444, workX: 548, workY: 474, hitRadius: 90 },
-      planer:     { id: 'planer', name: 'Hobelstation', x: 298, y: 504, workX: 384, workY: 518, hitRadius: 86 },
-      panelSaw:   { id: 'panelSaw', name: 'Plattenfräse', x: 408, y: 614, workX: 484, workY: 596, hitRadius: 88 },
-      workbench:  { id: 'workbench', name: 'Möbelwerkstatt', x: 626, y: 652, workX: 678, workY: 600, hitRadius: 94 }
+      saw:        { id: 'saw', name: 'Sägerei', x: 756, y: 518, workX: 692, workY: 524, hitRadius: 88 },
+      drying:     { id: 'drying', name: 'Trocknung', x: 662, y: 418, workX: 646, workY: 470, hitRadius: 88 },
+      paintBooth: { id: 'paintBooth', name: 'Lackieranlage', x: 484, y: 434, workX: 552, workY: 468, hitRadius: 88 },
+      drafting:   { id: 'drafting', name: 'Zeichnungsbrett', x: 382, y: 492, workX: 440, workY: 518, hitRadius: 84 },
+      planer:     { id: 'planer', name: 'Hobelstation', x: 256, y: 512, workX: 340, workY: 526, hitRadius: 86 },
+      panelSaw:   { id: 'panelSaw', name: 'Plattenfräse', x: 402, y: 616, workX: 478, workY: 598, hitRadius: 88 },
+      laser:      { id: 'laser', name: 'Lasergravur', x: 566, y: 536, workX: 628, workY: 550, hitRadius: 84 },
+      workbench:  { id: 'workbench', name: 'Möbelwerkstatt', x: 606, y: 652, workX: 664, workY: 604, hitRadius: 94 },
+      printer3d:  { id: 'printer3d', name: '3D-Drucker', x: 788, y: 636, workX: 734, workY: 604, hitRadius: 84 }
     },
-    hub: { x: 636, y: 526 },
+    hub: { x: 654, y: 558 },
     strollSpots: [
       { x: 588, y: 512 },
       { x: 704, y: 516 },
@@ -1312,7 +1536,13 @@ function createInitialState(shopName = DEFAULT_SHOP_NAME) {
       directSales: 0,
       furnitureBuilt: 0,
       furnitureLacquered: 0,
-      panelFurnitureBuilt: 0
+      panelFurnitureBuilt: 0,
+      plansDrawn: 0,
+      engravedMade: 0,
+      prints3dMade: 0
+    },
+    migrations: {
+      v11PlansGranted: true
     },
     inv: {
       logs: createWoodStock(),
@@ -1322,10 +1552,20 @@ function createInitialState(shopName = DEFAULT_SHOP_NAME) {
       panels: 0,
       panelCuts: 0,
       cncParts: 0,
+      engraved: createWoodStock(),
+      print3d: 0,
+      plans: {
+        bank: 0,
+        tisch: 0,
+        schrank: 0,
+        kueche: 0,
+        korpus: 0
+      },
       supplies: {
         leim: SUPPLIES.leim.startQty,
         schrauben: SUPPLIES.schrauben.startQty,
-        duebel: SUPPLIES.duebel.startQty
+        duebel: SUPPLIES.duebel.startQty,
+        filament: SUPPLIES.filament.startQty
       },
       furniture: {
         schneidebrett: createWoodStock(),
@@ -1345,6 +1585,10 @@ function createInitialState(shopName = DEFAULT_SHOP_NAME) {
         schrank: createWoodStock(),
         kueche: createWoodStock()
       },
+      handles3dFurniture: {
+        schrank: createWoodStock(),
+        kueche: createWoodStock()
+      },
       panelFurniture: {
         sideboard: 0,
         kuechenkorpus: 0,
@@ -1355,7 +1599,10 @@ function createInitialState(shopName = DEFAULT_SHOP_NAME) {
       saw: 1,
       drying: 1,
       planer: 1,
-      workbench: 1
+      workbench: 1,
+      drafting: 0,
+      laser: 0,
+      printer3d: 0
     },
     buildings: {
       panelYard: false,
@@ -1395,7 +1642,10 @@ function createInitialState(shopName = DEFAULT_SHOP_NAME) {
       planer: null,
       workbench: null,
       panelSaw: null,
-      paintBooth: null
+      paintBooth: null,
+      drafting: null,
+      laser: null,
+      printer3d: null
     },
     taskQueue: [],
     incomingDeliveries: [],
@@ -1412,6 +1662,8 @@ function normalizeLoadedState(parsed, fallbackShopName = 'Meine Schreinerei') {
   const rawLacquered = (rawInv && rawInv.lacqueredFurniture) || {};
   const rawPanelFurn = (rawInv && rawInv.panelFurniture) || {};
   const rawSupplies = (rawInv && rawInv.supplies && typeof rawInv.supplies === 'object') ? rawInv.supplies : null;
+  const rawPlans = (rawInv && rawInv.plans && typeof rawInv.plans === 'object') ? rawInv.plans : null;
+  const rawHandles3d = (rawInv && rawInv.handles3dFurniture && typeof rawInv.handles3dFurniture === 'object') ? rawInv.handles3dFurniture : {};
 
   const migratedFurniture = {};
   const migratedLacquered = {};
@@ -1419,6 +1671,10 @@ function normalizeLoadedState(parsed, fallbackShopName = 'Meine Schreinerei') {
     migratedFurniture[f.id] = normalizeWoodStock(rawFurn[f.id]);
     migratedLacquered[f.id] = normalizeWoodStock(rawLacquered[f.id]);
   }
+  const migratedHandles3d = {
+    schrank: normalizeWoodStock(rawHandles3d.schrank),
+    kueche: normalizeWoodStock(rawHandles3d.kueche)
+  };
   const migratedPanelFurn = {};
   for (const pf of PANEL_FURNITURE) {
     migratedPanelFurn[pf.id] = Math.max(0, Math.floor(Number(rawPanelFurn[pf.id]) || 0));
@@ -1426,8 +1682,20 @@ function normalizeLoadedState(parsed, fallbackShopName = 'Meine Schreinerei') {
   const migratedSupplies = {
     leim: rawSupplies ? Math.max(0, Math.floor(Number(rawSupplies.leim) || 0)) : SUPPLIES.leim.startQty,
     schrauben: rawSupplies ? Math.max(0, Math.floor(Number(rawSupplies.schrauben) || 0)) : SUPPLIES.schrauben.startQty,
-    duebel: rawSupplies ? Math.max(0, Math.floor(Number(rawSupplies.duebel) || 0)) : SUPPLIES.duebel.startQty
+    duebel: rawSupplies ? Math.max(0, Math.floor(Number(rawSupplies.duebel) || 0)) : SUPPLIES.duebel.startQty,
+    filament: rawSupplies && rawSupplies.filament !== undefined ? Math.max(0, Math.floor(Number(rawSupplies.filament) || 0)) : SUPPLIES.filament.startQty
   };
+  const migratedPlans = {};
+  for (const p of PLAN_TYPES) {
+    migratedPlans[p.id] = rawPlans ? Math.max(0, Math.floor(Number(rawPlans[p.id]) || 0)) : 0;
+  }
+
+  const rawMachines = parsed.machines || {};
+  const rawMigrations = parsed.migrations || {};
+  const isPreV11Save = !rawMigrations.v11PlansGranted && !rawPlans && !(Number(rawMachines.drafting) >= 1);
+  if (isPreV11Save) {
+    migratedPlans.tisch = (migratedPlans.tisch || 0) + 2;
+  }
 
   const rawBuildings = parsed.buildings || {};
   const merged = {
@@ -1435,6 +1703,12 @@ function normalizeLoadedState(parsed, fallbackShopName = 'Meine Schreinerei') {
     ...parsed,
     shopName: sanitizeShopName(parsed.shopName, fallbackShopName),
     stats: { ...fresh.stats, ...(parsed.stats || {}) },
+    migrations: {
+      ...fresh.migrations,
+      ...rawMigrations,
+      v11PlansGranted: true,
+      pendingV11Toast: Boolean(rawMigrations.pendingV11Toast || isPreV11Save)
+    },
     inv: {
       logs: normalizeWoodStock(rawInv.logs),
       rough: normalizeWoodStock(rawInv.rough),
@@ -1443,12 +1717,22 @@ function normalizeLoadedState(parsed, fallbackShopName = 'Meine Schreinerei') {
       panels: Math.max(0, Math.floor(Number(rawInv.panels) || 0)),
       panelCuts: Math.max(0, Math.floor(Number(rawInv.panelCuts) || 0)),
       cncParts: Math.max(0, Math.floor(Number(rawInv.cncParts) || 0)),
+      engraved: normalizeWoodStock(rawInv.engraved),
+      print3d: Math.max(0, Math.floor(Number(rawInv.print3d) || 0)),
+      plans: migratedPlans,
       supplies: migratedSupplies,
       furniture: migratedFurniture,
       lacqueredFurniture: migratedLacquered,
+      handles3dFurniture: migratedHandles3d,
       panelFurniture: migratedPanelFurn
     },
-    machines: { ...fresh.machines, ...(parsed.machines || {}) },
+    machines: {
+      ...fresh.machines,
+      ...rawMachines,
+      drafting: Math.max(0, Math.min(2, Number(rawMachines.drafting) || 0)),
+      laser: Math.max(0, Math.min(1, Number(rawMachines.laser) || 0)),
+      printer3d: Math.max(0, Math.min(1, Number(rawMachines.printer3d) || 0))
+    },
     buildings: {
       panelYard: Boolean(rawBuildings.panelYard),
       panelSaw: Boolean(rawBuildings.panelSaw),
@@ -1488,13 +1772,15 @@ function normalizeLoadedState(parsed, fallbackShopName = 'Meine Schreinerei') {
   merged.nextWorkerId = Math.max(Number(parsed.nextWorkerId) || 1, maxWorkerId + 1);
   delete merged.workerCount;
 
-  // Migration laufender Station-Jobs (alte Jobs -> Fichte, neue v0.5 Stationen inklusive)
+  // Migration laufender Station-Jobs (alte Jobs -> Fichte, neue v0.5 & v0.11 Stationen inklusive)
   merged.taskQueue = [];
   for (const stId of ALL_JOB_STATION_IDS) {
     const job = merged.stationJobs[stId];
     if (job) {
-      if (job.wood !== 'platte' && (!job.wood || !WOOD_TYPES[job.wood])) {
-        job.wood = isPanelItem(job.outputKey) ? 'platte' : 'fichte';
+      if (job.wood !== 'platte' && job.wood !== '3d' && job.wood !== 'plan' && (!job.wood || !WOOD_TYPES[job.wood])) {
+        if (isPrint3dItem(job.outputKey)) job.wood = '3d';
+        else if (stId === 'drafting') job.wood = 'plan';
+        else job.wood = isPanelItem(job.outputKey) ? 'platte' : 'fichte';
       }
       if (!job.baseDuration) {
         job.baseDuration = job.duration || 5;
@@ -1502,7 +1788,11 @@ function normalizeLoadedState(parsed, fallbackShopName = 'Meine Schreinerei') {
       if (stId === 'drying' && !job.baseLoadDuration) {
         job.baseLoadDuration = job.loadDuration || Math.max(0.7, (2.2 * TIME_SCALE) / SPEED);
       }
-      if (stId === 'drying' && job.phase === 'drying') {
+      if ((stId === 'laser' || stId === 'printer3d') && !job.baseLoadDuration) {
+        job.baseLoadDuration = job.loadDuration || Math.max(0.7, (AUTO_START_BASE_TIME * TIME_SCALE) / SPEED);
+        job.isAutoMachine = true;
+      }
+      if ((stId === 'drying' && job.phase === 'drying') || ((stId === 'laser' || stId === 'printer3d') && job.phase === 'auto')) {
         job.workerId = null;
       } else {
         job.workerId = null;
@@ -1512,7 +1802,7 @@ function normalizeLoadedState(parsed, fallbackShopName = 'Meine Schreinerei') {
     }
   }
 
-  // Migration Aufträge (alte Aufträge -> Fichte, Plattenartikel -> 'platte')
+  // Migration Aufträge (alte Aufträge -> Fichte, Plattenartikel -> 'platte', 3D -> '3d')
   if (!Array.isArray(merged.orders) || merged.orders.length < 3) {
     merged.orders = fresh.orders;
   } else {
@@ -1521,7 +1811,7 @@ function normalizeLoadedState(parsed, fallbackShopName = 'Meine Schreinerei') {
       items: Array.isArray(order.items)
         ? order.items.map(it => ({
             key: it.key,
-            wood: isPanelItem(it.key) ? 'platte' : (WOOD_TYPES[it.wood] ? it.wood : 'fichte'),
+            wood: isPrint3dItem(it.key) ? '3d' : (isPanelItem(it.key) ? 'platte' : (WOOD_TYPES[it.wood] ? it.wood : 'fichte')),
             qty: Math.max(1, Number(it.qty) || 1)
           }))
         : [{ key: 'hocker', wood: 'fichte', qty: 1 }]
@@ -1578,7 +1868,7 @@ function normalizeLoadedState(parsed, fallbackShopName = 'Meine Schreinerei') {
           customerIndex: Number(d.customerIndex) || 0,
           items: d.items.map(it => ({
             key: it.key,
-            wood: isPanelItem(it.key) ? 'platte' : (WOOD_TYPES[it.wood] ? it.wood : 'fichte'),
+            wood: isPrint3dItem(it.key) ? '3d' : (isPanelItem(it.key) ? 'platte' : (WOOD_TYPES[it.wood] ? it.wood : 'fichte')),
             qty: Math.max(1, Number(it.qty) || 1)
           })),
           rewardMoney: Math.max(0, Math.round(Number(d.rewardMoney) || 0)),
@@ -1915,6 +2205,9 @@ function syncWorkersWithState() {
 // ==========================================================================
 function getItemImageKey(key, woodId = 'fichte') {
   if (SUPPLIES[key]) return SUPPLIES[key].sprite;
+  if (key === 'print3d') return 'ware_3d';
+  if (key === 'engraved') return 'ware_graviert';
+  if (typeof key === 'string' && key.startsWith('plan_')) return 'ware_plan';
   if (key === 'panels' || key === 'panelCuts' || key === 'cncParts') return 'platten';
   if (PANEL_FURNITURE_BY_ID[key]) return PANEL_FURNITURE_BY_ID[key].sprite;
   const w = WOOD_TYPES[woodId] || WOOD_TYPES.fichte;
@@ -1932,7 +2225,9 @@ function getStationSpriteKey(stationId) {
   if (stationId === 'lumberyard') return 'stamm';
   if (BUILDINGS[stationId]) return BUILDINGS[stationId].sprite;
   const info = getMachineInfo(stationId);
-  return info ? info.sprite : 'm1_hobelbank';
+  if (info) return info.sprite;
+  if (MACHINES[stationId] && MACHINES[stationId].levels[0]) return MACHINES[stationId].levels[0].sprite;
+  return 'm1_hobelbank';
 }
 
 function getSpriteDrawSize(spriteKey) {
@@ -1991,13 +2286,15 @@ function preloadAssets(onDone) {
 function getMachineInfo(stationId) {
   const m = MACHINES[stationId];
   if (!m) return null;
-  const lvl = state.machines[stationId] || 1;
+  const lvl = state.machines[stationId] != null ? state.machines[stationId] : (m.startsUnbuilt ? 0 : 1);
+  if (lvl < 1) return null;
   return m.levels[Math.min(lvl - 1, m.levels.length - 1)];
 }
 
 function getDuration(stationId, baseTimeOverride = null, woodId = 'fichte', workerTimeFactor = 1.0) {
   let base = baseTimeOverride;
   let machineFactor = 1.0;
+  let effectiveWorkerFactor = workerTimeFactor;
 
   if (stationId === 'panelSaw') {
     base = base != null ? base : PANEL_SAW_BASE_TIME;
@@ -2005,6 +2302,14 @@ function getDuration(stationId, baseTimeOverride = null, woodId = 'fichte', work
   } else if (stationId === 'paintBooth') {
     base = base != null ? base : 22;
     machineFactor = 1.0;
+  } else if (stationId === 'laser') {
+    base = base != null ? base : LASER_BASE_TIME;
+    machineFactor = 1.0;
+    effectiveWorkerFactor = 1.0; // arbeitet selbstständig
+  } else if (stationId === 'printer3d') {
+    base = base != null ? base : PRINTER3D_BASE_TIME;
+    machineFactor = 1.0;
+    effectiveWorkerFactor = 1.0; // arbeitet selbstständig
   } else {
     const m = MACHINES[stationId];
     const info = getMachineInfo(stationId);
@@ -2012,8 +2317,10 @@ function getDuration(stationId, baseTimeOverride = null, woodId = 'fichte', work
     machineFactor = info ? info.factor : 1.0;
   }
 
-  const woodFactor = woodId === 'platte' ? 1.0 : ((WOOD_TYPES[woodId] || WOOD_TYPES.fichte).timeFactor);
-  return Math.max(0.6, (base * TIME_SCALE * machineFactor * woodFactor * workerTimeFactor) / (SPEED * getWorkshopSpeedMultiplier()));
+  const woodFactor = (woodId === 'platte' || woodId === '3d' || woodId === 'plan')
+    ? 1.0
+    : ((WOOD_TYPES[woodId] || WOOD_TYPES.fichte).timeFactor);
+  return Math.max(0.6, (base * TIME_SCALE * machineFactor * woodFactor * effectiveWorkerFactor) / (SPEED * getWorkshopSpeedMultiplier()));
 }
 
 function getPreviewWorkerTimeFactor() {
@@ -2113,6 +2420,17 @@ function getDisplayFurnitureInfo() {
 }
 
 function getItemCount(key, woodId = null) {
+  if (key === 'print3d') {
+    return (state.inv && state.inv.print3d) || 0;
+  }
+  if (typeof key === 'string' && key.startsWith('plan_')) {
+    return getPlanCount(key.slice(5));
+  }
+  if (key === 'engraved') {
+    const stock = state.inv && state.inv.engraved;
+    if (!stock) return 0;
+    return woodId ? (stock[woodId] || 0) : getWoodStockTotal(stock);
+  }
   if (key === 'panels' || key === 'panelCuts' || key === 'cncParts') {
     return state.inv[key] || 0;
   }
@@ -2133,7 +2451,23 @@ function getAvailableWoodsForInput(inputKey) {
   return WOOD_IDS.filter(w => getItemCount(inputKey, w) > 0);
 }
 
-function addItem(key, qty, woodId = 'fichte', isLacquered = false) {
+function addItem(key, qty, woodId = 'fichte', isLacquered = false, has3dHandles = false) {
+  if (key === 'print3d') {
+    state.inv.print3d = (state.inv.print3d || 0) + qty;
+    flashInventorySlot('print3d');
+    return;
+  }
+  if (typeof key === 'string' && key.startsWith('plan_')) {
+    addPlan(key.slice(5), qty);
+    return;
+  }
+  if (key === 'engraved') {
+    const wEng = WOOD_TYPES[woodId] ? woodId : 'fichte';
+    if (!state.inv.engraved) state.inv.engraved = createWoodStock();
+    state.inv.engraved[wEng] = (state.inv.engraved[wEng] || 0) + qty;
+    flashInventorySlot('engraved');
+    return;
+  }
   if (key === 'panels' || key === 'panelCuts' || key === 'cncParts') {
     state.inv[key] = (state.inv[key] || 0) + qty;
     flashInventorySlot(key);
@@ -2152,17 +2486,38 @@ function addItem(key, qty, woodId = 'fichte', isLacquered = false) {
   } else if (isLacquered) {
     if (!state.inv.lacqueredFurniture[key]) state.inv.lacqueredFurniture[key] = createWoodStock();
     state.inv.lacqueredFurniture[key][w] = (state.inv.lacqueredFurniture[key][w] || 0) + qty;
+    if (has3dHandles && HANDLES_3D_ELIGIBLE.has(key)) {
+      addHandles3d(key, w, qty);
+    }
     lastBuiltFurniture = { id: key, wood: w, lacquered: true };
     flashInventorySlot('furniture');
   } else {
     if (!state.inv.furniture[key]) state.inv.furniture[key] = createWoodStock();
     state.inv.furniture[key][w] = (state.inv.furniture[key][w] || 0) + qty;
+    if (has3dHandles && HANDLES_3D_ELIGIBLE.has(key)) {
+      addHandles3d(key, w, qty);
+    }
     lastBuiltFurniture = { id: key, wood: w, lacquered: false };
     flashInventorySlot('furniture');
   }
 }
 
-function removeItem(key, qty, woodId = 'fichte', preferLacquered = false) {
+function removeItem(key, qty, woodId = 'fichte', preferLacquered = false, consume3dHandles = false) {
+  if (key === 'print3d') {
+    state.inv.print3d = Math.max(0, (state.inv.print3d || 0) - qty);
+    return;
+  }
+  if (typeof key === 'string' && key.startsWith('plan_')) {
+    removePlan(key.slice(5), qty);
+    return;
+  }
+  if (key === 'engraved') {
+    const wEng = WOOD_TYPES[woodId] ? woodId : 'fichte';
+    if (state.inv.engraved) {
+      state.inv.engraved[wEng] = Math.max(0, (state.inv.engraved[wEng] || 0) - qty);
+    }
+    return;
+  }
   if (key === 'panels' || key === 'panelCuts' || key === 'cncParts') {
     state.inv[key] = Math.max(0, (state.inv[key] || 0) - qty);
     return;
@@ -2177,6 +2532,10 @@ function removeItem(key, qty, woodId = 'fichte', preferLacquered = false) {
     return;
   }
   if (FURNITURE_BY_ID[key]) {
+    if (consume3dHandles && HANDLES_3D_ELIGIBLE.has(key)) {
+      const usedH = Math.min(qty, getHandles3dCount(key, w));
+      if (usedH > 0) consumeHandles3d(key, w, usedH);
+    }
     let rem = qty;
     if (preferLacquered && state.inv.lacqueredFurniture[key]) {
       const takeL = Math.min(rem, state.inv.lacqueredFurniture[key][w] || 0);
@@ -2192,6 +2551,7 @@ function removeItem(key, qty, woodId = 'fichte', preferLacquered = false) {
       const takeL2 = Math.min(rem, state.inv.lacqueredFurniture[key][w] || 0);
       state.inv.lacqueredFurniture[key][w] = Math.max(0, (state.inv.lacqueredFurniture[key][w] || 0) - takeL2);
     }
+    clampHandles3d(key, w);
   }
 }
 
@@ -2221,8 +2581,9 @@ function addXp(amount) {
 function getOrderNormalizedReqs(order) {
   const agg = new Map();
   for (const req of (order.items || [])) {
+    const is3d = isPrint3dItem(req.key);
     const isPanel = isPanelItem(req.key);
-    const wood = isPanel ? 'platte' : (WOOD_TYPES[req.wood] ? req.wood : 'fichte');
+    const wood = is3d ? '3d' : (isPanel ? 'platte' : (WOOD_TYPES[req.wood] ? req.wood : 'fichte'));
     const id = `${req.key}::${wood}`;
     const prev = agg.get(id);
     if (prev) {
@@ -2254,7 +2615,7 @@ function getOrderMissingInfo(order) {
       line += ', lackiert nicht nötig';
     }
     // Hinweis, falls der Spieler denselben Artikel in einer anderen Holzart auf Lager hat
-    if (!isPanelItem(req.key)) {
+    if (!isPanelItem(req.key) && !isPrint3dItem(req.key)) {
       const otherWoods = WOOD_IDS.filter(wId => wId !== req.wood && getItemCount(req.key, wId) > 0);
       if (otherWoods.length > 0) {
         const parts = otherWoods.map(wId => {
@@ -2276,18 +2637,23 @@ function getOrderMissingInfo(order) {
 function evaluateOrderBonus(order) {
   const unitMoney = { rough: 58, dried: 76, planed: 98, panelCuts: 125 };
   let hasMassivFurniture = false;
+  let hasHandles3dEligible = false;
   let totalWeight = 0;
   let lacqueredWeight = 0;
   let lacqueredPiecesUsed = 0;
+  let handles3dWeight = 0;
+  let handles3dPiecesUsed = 0;
   let unlacqueredMassivAvailable = false;
   const itemDetails = [];
 
   for (const it of order.items) {
+    const is3d = isPrint3dItem(it.key);
     const isPanel = isPanelItem(it.key);
-    const woodId = isPanel ? 'platte' : (it.wood || 'fichte');
-    const wInfo = isPanel ? null : (WOOD_TYPES[woodId] || WOOD_TYPES.fichte);
+    const woodId = is3d ? '3d' : (isPanel ? 'platte' : (it.wood || 'fichte'));
+    const wInfo = (isPanel || is3d) ? null : (WOOD_TYPES[woodId] || WOOD_TYPES.fichte);
     let weight = 0;
     let usedLacq = 0;
+    let usedHandles3d = 0;
     const isMassivFurn = Boolean(FURNITURE_BY_ID[it.key]);
 
     if (isMassivFurn) {
@@ -2301,27 +2667,49 @@ function evaluateOrderBonus(order) {
       }
       lacqueredPiecesUsed += usedLacq;
       lacqueredWeight += weight * (usedLacq / it.qty);
+
+      if (HANDLES_3D_ELIGIBLE.has(it.key)) {
+        hasHandles3dEligible = true;
+        const hHave = getHandles3dCount(it.key, woodId);
+        usedHandles3d = Math.min(it.qty, hHave);
+        handles3dPiecesUsed += usedHandles3d;
+        handles3dWeight += weight * (usedHandles3d / it.qty);
+      }
     } else if (PANEL_FURNITURE_BY_ID[it.key]) {
       weight = PANEL_FURNITURE_BY_ID[it.key].value * it.qty;
+    } else if (isEngravedItem(it.key)) {
+      weight = ENGRAVED_BASE_VALUE * wInfo.valueFactor * it.qty;
+    } else if (is3d) {
+      weight = PRINT3D_BASE_VALUE * it.qty;
     } else {
       weight = (unitMoney[it.key] || 60) * (wInfo ? wInfo.valueFactor : 1.0) * it.qty;
     }
     totalWeight += weight;
-    itemDetails.push({ key: it.key, wood: woodId, qty: it.qty, isMassivFurn, usedLacq });
+    itemDetails.push({ key: it.key, wood: woodId, qty: it.qty, isMassivFurn, usedLacq, usedHandles3d });
   }
 
-  let bonusMoney = 0;
+  let lacquerBonusMoney = 0;
+  let handles3dBonusMoney = 0;
   let bonusXp = 0;
   if (lacqueredPiecesUsed > 0 && totalWeight > 0) {
     const ratio = lacqueredWeight / totalWeight;
-    bonusMoney = Math.max(5, Math.round((order.rewardMoney * LACQUER_BONUS_MONEY * ratio) / 5) * 5);
+    lacquerBonusMoney = Math.max(5, Math.round((order.rewardMoney * LACQUER_BONUS_MONEY * ratio) / 5) * 5);
     bonusXp = Math.max(2, Math.round(order.rewardXp * LACQUER_BONUS_XP * ratio));
   }
+  if (handles3dPiecesUsed > 0 && totalWeight > 0) {
+    const hRatio = handles3dWeight / totalWeight;
+    handles3dBonusMoney = Math.max(5, Math.round((order.rewardMoney * HANDLES_3D_BONUS_MONEY * hRatio) / 5) * 5);
+  }
+  const bonusMoney = lacquerBonusMoney + handles3dBonusMoney;
 
   return {
     hasMassivFurniture,
+    hasHandles3dEligible,
     lacqueredPiecesUsed,
+    handles3dPiecesUsed,
     unlacqueredMassivAvailable,
+    lacquerBonusMoney,
+    handles3dBonusMoney,
     bonusMoney,
     bonusXp,
     totalMoney: order.rewardMoney + bonusMoney,
@@ -2347,10 +2735,12 @@ function hasAffordableUpgrade() {
   }
   for (const id of Object.keys(MACHINES)) {
     const m = MACHINES[id];
-    const cur = state.machines[id];
+    const cur = state.machines[id] != null ? state.machines[id] : (m.startsUnbuilt ? 0 : 1);
     if (cur < m.levels.length) {
       const next = m.levels[cur];
-      if (state.level >= next.reqLevel && state.money >= next.cost) return true;
+      const reqWs = next.reqWorkshop || 1;
+      const reqLvl = next.reqLevel || 1;
+      if (state.workshopLevel >= reqWs && state.level >= reqLvl && state.money >= next.cost) return true;
     }
   }
   const ws = getWorkshopInfo();
@@ -2375,6 +2765,8 @@ function checkSoftlockRescue() {
     getItemCount('panels') > 0 ||
     getItemCount('panelCuts') > 0 ||
     getItemCount('cncParts') > 0 ||
+    getItemCount('engraved') > 0 ||
+    getItemCount('print3d') > 0 ||
     getTotalFurnitureCount() > 0;
   const hasAnyJobs = Object.values(state.stationJobs).some(Boolean);
   const hasDeliveries =
@@ -2436,9 +2828,16 @@ const DIRECT_SALE_UNIT_ORDER_VALUES = {
   cncParts: 185
 };
 
-function getDirectSalePrice(key, woodId = 'fichte', lacquered = false) {
+function getDirectSalePrice(key, woodId = 'fichte', lacquered = false, with3dHandles = false) {
   let orderValue = 0;
-  if (PANEL_FURNITURE_BY_ID[key]) {
+  if (key === 'print3d') {
+    orderValue = PRINT3D_BASE_VALUE * 1.1;
+  } else if (typeof key === 'string' && key.startsWith('plan_')) {
+    orderValue = PLAN_DIRECT_SALE_VALUE;
+  } else if (key === 'engraved') {
+    const wInfo = WOOD_TYPES[woodId] || WOOD_TYPES.fichte;
+    orderValue = ENGRAVED_BASE_VALUE * wInfo.valueFactor * 1.1;
+  } else if (PANEL_FURNITURE_BY_ID[key]) {
     orderValue = PANEL_FURNITURE_BY_ID[key].value * 1.1;
   } else if (isPanelItem(key)) {
     orderValue = (DIRECT_SALE_UNIT_ORDER_VALUES[key] || 100) * 1.1;
@@ -2446,9 +2845,10 @@ function getDirectSalePrice(key, woodId = 'fichte', lacquered = false) {
     const wInfo = WOOD_TYPES[woodId] || WOOD_TYPES.fichte;
     if (FURNITURE_BY_ID[key]) {
       orderValue = FURNITURE_BY_ID[key].value * wInfo.valueFactor * 1.1;
-      if (lacquered) {
-        orderValue *= (1 + LACQUER_BONUS_MONEY);
-      }
+      let mult = 1;
+      if (lacquered) mult += LACQUER_BONUS_MONEY;
+      if (with3dHandles && HANDLES_3D_ELIGIBLE.has(key)) mult += HANDLES_3D_BONUS_MONEY;
+      orderValue *= mult;
     } else {
       orderValue = (DIRECT_SALE_UNIT_ORDER_VALUES[key] || 50) * wInfo.valueFactor * 1.1;
     }
@@ -2461,7 +2861,7 @@ function getOrderedQtyMap(excludeOrderId = null) {
   for (const order of (state && Array.isArray(state.orders) ? state.orders : [])) {
     if (excludeOrderId != null && order.id === excludeOrderId) continue;
     for (const req of (order.items || [])) {
-      const wood = isPanelItem(req.key) ? 'platte' : (WOOD_TYPES[req.wood] ? req.wood : 'fichte');
+      const wood = isPrint3dItem(req.key) ? '3d' : (isPanelItem(req.key) ? 'platte' : (WOOD_TYPES[req.wood] ? req.wood : 'fichte'));
       const id = `${req.key}::${wood}`;
       map.set(id, (map.get(id) || 0) + Math.max(1, Number(req.qty) || 1));
     }
@@ -2507,10 +2907,56 @@ function getUnorderedStockFurniture(excludeOrderId = null) {
     }
   }
 
+  // Gravierte Produkte & 3D-Druckwaren ohne Auftrag ebenfalls erfassen
+  for (const wId of WOOD_IDS) {
+    const have = getItemCount('engraved', wId);
+    if (have <= 0) continue;
+    const ordered = orderedMap.get(`engraved::${wId}`) || 0;
+    const surplus = have - ordered;
+    if (surplus > 0) {
+      results.push({
+        key: 'engraved',
+        wood: wId,
+        qty: surplus,
+        totalHave: have,
+        label: formatWoodItemName('engraved', wId, surplus > 1)
+      });
+    }
+  }
+  const have3d = getItemCount('print3d');
+  if (have3d > 0) {
+    const ordered3d = orderedMap.get('print3d::3d') || 0;
+    const surplus3d = have3d - ordered3d;
+    if (surplus3d > 0) {
+      results.push({
+        key: 'print3d',
+        wood: '3d',
+        qty: surplus3d,
+        totalHave: have3d,
+        label: formatWoodItemName('print3d', '3d', surplus3d > 1)
+      });
+    }
+  }
+
   return results;
 }
 
 function removeExactStockItem(key, qty, woodId = 'fichte', lacquered = false) {
+  if (key === 'print3d') {
+    state.inv.print3d = Math.max(0, (state.inv.print3d || 0) - qty);
+    return;
+  }
+  if (typeof key === 'string' && key.startsWith('plan_')) {
+    removePlan(key.slice(5), qty);
+    return;
+  }
+  if (key === 'engraved') {
+    const wEng = WOOD_TYPES[woodId] ? woodId : 'fichte';
+    if (state.inv.engraved) {
+      state.inv.engraved[wEng] = Math.max(0, (state.inv.engraved[wEng] || 0) - qty);
+    }
+    return;
+  }
   if (key === 'panels' || key === 'panelCuts' || key === 'cncParts') {
     state.inv[key] = Math.max(0, (state.inv[key] || 0) - qty);
     return;
@@ -2532,13 +2978,16 @@ function removeExactStockItem(key, qty, woodId = 'fichte', lacquered = false) {
     } else if (state.inv.furniture[key]) {
       state.inv.furniture[key][w] = Math.max(0, (state.inv.furniture[key][w] || 0) - qty);
     }
+    clampHandles3d(key, w);
   }
 }
 
 function sellStockItem(key, woodId = 'fichte', lacquered = false) {
   Sound.unlock();
+  const is3d = isPrint3dItem(key);
+  const isPlan = typeof key === 'string' && key.startsWith('plan_');
   const isPanel = isPanelItem(key);
-  const wId = isPanel ? 'platte' : (WOOD_TYPES[woodId] ? woodId : 'fichte');
+  const wId = is3d ? '3d' : (isPlan ? 'plan' : (isPanel ? 'platte' : (WOOD_TYPES[woodId] ? woodId : 'fichte')));
   let avail = 0;
   if (FURNITURE_BY_ID[key]) {
     avail = lacquered ? getLacqueredFurnitureCount(key, wId) : getUnlacqueredFurnitureCount(key, wId);
@@ -2551,12 +3000,14 @@ function sellStockItem(key, woodId = 'fichte', lacquered = false) {
     return false;
   }
 
-  const price = getDirectSalePrice(key, wId, Boolean(lacquered));
+  const useHandles3d = HANDLES_3D_ELIGIBLE.has(key) && getHandles3dCount(key, wId) > 0;
+  const price = getDirectSalePrice(key, wId, Boolean(lacquered), useHandles3d);
+  if (useHandles3d) consumeHandles3d(key, wId, 1);
   removeExactStockItem(key, 1, wId, Boolean(lacquered));
   state.money += price;
   state.stats.directSales = (state.stats.directSales || 0) + 1;
 
-  const itemLabel = formatWoodItemName(key, wId, false) + (lacquered ? ' ✨' : '');
+  const itemLabel = formatWoodItemName(key, wId, false) + (lacquered ? ' ✨' : '') + (useHandles3d ? ' 🧩' : '');
   Sound.coin();
   spawnCoinAnimation(price, true);
 
@@ -2643,6 +3094,27 @@ function getStockedFurnitureCandidates(excludeOrderId = null) {
     if (entry.surplus > 0) unrequested.push(entry);
   }
 
+  if (isLaserUnlocked()) {
+    for (const wId of WOOD_IDS) {
+      const have = getItemCount('engraved', wId);
+      if (have <= 0) continue;
+      const ordered = orderedMap.get(`engraved::${wId}`) || 0;
+      const entry = { key: 'engraved', wood: wId, have, surplus: Math.max(0, have - ordered), isEngraved: true };
+      allStocked.push(entry);
+      if (entry.surplus > 0) unrequested.push(entry);
+    }
+  }
+
+  if (isPrinter3dUnlocked()) {
+    const have3d = getItemCount('print3d');
+    if (have3d > 0) {
+      const ordered = orderedMap.get('print3d::3d') || 0;
+      const entry = { key: 'print3d', wood: '3d', have: have3d, surplus: Math.max(0, have3d - ordered), is3d: true };
+      allStocked.push(entry);
+      if (entry.surplus > 0) unrequested.push(entry);
+    }
+  }
+
   return unrequested.length > 0 ? unrequested : allStocked;
 }
 
@@ -2659,25 +3131,96 @@ function pickOrderWood(forcedWood = null) {
   return 'fichte';
 }
 
-function generateOrder(forcedWood = null, forcedPanelKey = null, excludeOrderId = null) {
+function generateOrder(forcedWood = null, forcedPanelKey = null, excludeOrderId = null, forcedKind = null) {
   const lvl = state.level;
   const customerIndex = Math.floor(Math.random() * CUSTOMERS.length);
   const unlockedFurniture = FURNITURE.filter(f => f.reqLevel <= lvl);
   const items = [];
+  let orderTitle = '';
+  let orderKind = '';
 
-  // v0.7: 50 % Chance, ein bereits auf Lager vorhandenes Möbel (bevorzugt ohne Auftrag) anzufordern
-  const stockedCandidates = (!forcedWood && !forcedPanelKey) ? getStockedFurnitureCandidates(excludeOrderId) : [];
+  const laserReady = isLaserUnlocked();
+  const printerReady = isPrinter3dUnlocked();
 
-  if (forcedPanelKey && PANEL_FURNITURE_BY_ID[forcedPanelKey]) {
+  // v0.7: 50 % Chance, ein bereits auf Lager vorhandenes Produkt (bevorzugt ohne Auftrag) anzufordern
+  const stockedCandidates = (!forcedWood && !forcedPanelKey && !forcedKind) ? getStockedFurnitureCandidates(excludeOrderId) : [];
+
+  if (forcedKind === 'laser' && laserReady) {
+    const qty = 2 + Math.floor(Math.random() * 3); // 2–4 Stück
+    items.push({ key: 'engraved', wood: pickOrderWood(forcedWood), qty });
+    orderTitle = 'Gravierte Geschenke';
+    orderKind = 'laser';
+  } else if (forcedKind === 'printer3d' && printerReady) {
+    const qty = 2 + Math.floor(Math.random() * 4); // 2–5 Stück
+    items.push({ key: 'print3d', wood: '3d', qty });
+    orderTitle = '3D-Druck-Teile';
+    orderKind = 'printer3d';
+  } else if (forcedPanelKey && PANEL_FURNITURE_BY_ID[forcedPanelKey]) {
     items.push({ key: forcedPanelKey, wood: 'platte', qty: 1 });
     recordGeneratedFurniture(forcedPanelKey);
   } else if (stockedCandidates.length > 0 && Math.random() < 0.5) {
     const chosen = stockedCandidates[Math.floor(Math.random() * stockedCandidates.length)];
     const availQty = chosen.surplus > 0 ? chosen.surplus : chosen.have;
-    const furnInfo = FURNITURE_BY_ID[chosen.key];
-    const qty = (!chosen.isPanel && furnInfo && furnInfo.planedCost <= 2 && availQty >= 2 && lvl >= 2 && Math.random() < 0.3) ? 2 : 1;
-    items.push({ key: chosen.key, wood: chosen.wood, qty });
-    recordGeneratedFurniture(chosen.key);
+    if (chosen.isEngraved) {
+      const qty = Math.max(2, Math.min(4, availQty));
+      items.push({ key: 'engraved', wood: chosen.wood, qty });
+      orderTitle = 'Gravierte Geschenke';
+      orderKind = 'laser';
+    } else if (chosen.is3d) {
+      const qty = Math.max(2, Math.min(5, availQty));
+      items.push({ key: 'print3d', wood: '3d', qty });
+      orderTitle = '3D-Druck-Teile';
+      orderKind = 'printer3d';
+    } else {
+      const furnInfo = FURNITURE_BY_ID[chosen.key];
+      const qty = (!chosen.isPanel && furnInfo && furnInfo.planedCost <= 2 && availQty >= 2 && lvl >= 2 && Math.random() < 0.3) ? 2 : 1;
+      items.push({ key: chosen.key, wood: chosen.wood, qty });
+      recordGeneratedFurniture(chosen.key);
+    }
+  } else if (!forcedWood && (laserReady || printerReady) && Math.random() < 0.38) {
+    // v0.11: Neue Auftragsarten: Gravierte Geschenke, 3D-Druck-Teile & gemischte Aufträge
+    const options = [];
+    if (laserReady) {
+      options.push('laser_gift', 'mixed_laser');
+    }
+    if (printerReady) {
+      options.push('print3d_parts', 'mixed_3d');
+    }
+    if (laserReady && printerReady) {
+      options.push('mixed_both');
+    }
+    const pick = options[Math.floor(Math.random() * options.length)];
+    const mainWood = pickOrderWood(forcedWood);
+    if (pick === 'laser_gift') {
+      const qty = 2 + Math.floor(Math.random() * 3); // 2–4 Stück
+      items.push({ key: 'engraved', wood: mainWood, qty });
+      orderTitle = 'Gravierte Geschenke';
+      orderKind = 'laser';
+    } else if (pick === 'print3d_parts') {
+      const qty = 2 + Math.floor(Math.random() * 4); // 2–5 Stück
+      items.push({ key: 'print3d', wood: '3d', qty });
+      orderTitle = '3D-Druck-Teile';
+      orderKind = 'printer3d';
+    } else if (pick === 'mixed_laser') {
+      const f = pickBalancedFurniture(unlockedFurniture, excludeOrderId);
+      items.push({ key: f.id, wood: mainWood, qty: 1 });
+      items.push({ key: 'engraved', wood: mainWood, qty: 1 + Math.floor(Math.random() * 2) });
+      recordGeneratedFurniture(f.id);
+      orderTitle = 'Möbel & Gravur';
+      orderKind = 'laser';
+    } else if (pick === 'mixed_3d') {
+      const f = pickBalancedFurniture(unlockedFurniture, excludeOrderId);
+      items.push({ key: f.id, wood: mainWood, qty: 1 });
+      items.push({ key: 'print3d', wood: '3d', qty: 2 });
+      recordGeneratedFurniture(f.id);
+      orderTitle = 'Möbel & 3D-Teile';
+      orderKind = 'printer3d';
+    } else {
+      items.push({ key: 'engraved', wood: mainWood, qty: 2 });
+      items.push({ key: 'print3d', wood: '3d', qty: 2 });
+      orderTitle = 'Geschenk-Set (Laser & 3D)';
+      orderKind = 'laser';
+    }
   } else if (!forcedWood && isPanelChainUnlocked() && Math.random() < 0.36) {
     // Plattenmöbel-Aufträge (Sideboard, Küchenkorpus, Einbauschrank – gut bezahlt!)
     const unlockedPanelFurn = PANEL_FURNITURE.filter(pf => pf.reqLevel <= lvl);
@@ -2722,7 +3265,14 @@ function generateOrder(forcedWood = null, forcedPanelKey = null, excludeOrderId 
   let rewardMoney = 0;
   let rewardXp = 0;
   for (const it of items) {
-    if (PANEL_FURNITURE_BY_ID[it.key]) {
+    if (isPrint3dItem(it.key)) {
+      rewardMoney += PRINT3D_BASE_VALUE * it.qty;
+      rewardXp += PRINT3D_BASE_XP * it.qty;
+    } else if (isEngravedItem(it.key)) {
+      const wInfo = WOOD_TYPES[it.wood] || WOOD_TYPES.fichte;
+      rewardMoney += ENGRAVED_BASE_VALUE * wInfo.valueFactor * it.qty;
+      rewardXp += ENGRAVED_BASE_XP * wInfo.xpFactor * it.qty;
+    } else if (PANEL_FURNITURE_BY_ID[it.key]) {
       rewardMoney += PANEL_FURNITURE_BY_ID[it.key].value * it.qty;
       rewardXp += PANEL_FURNITURE_BY_ID[it.key].xp * it.qty;
     } else if (isPanelItem(it.key)) {
@@ -2745,10 +3295,24 @@ function generateOrder(forcedWood = null, forcedPanelKey = null, excludeOrderId 
   return {
     id: state.nextOrderId++,
     customerIndex,
+    title: orderTitle || undefined,
+    kind: orderKind || undefined,
     items,
     rewardMoney,
     rewardXp
   };
+}
+
+function maybeInjectSpecialOrder(kind) {
+  if (kind === 'laser' && !isLaserUnlocked()) return;
+  if (kind === 'printer3d' && !isPrinter3dUnlocked()) return;
+  const targetKey = kind === 'laser' ? 'engraved' : 'print3d';
+  const already = state.orders.some(o => o.items.some(it => it.key === targetKey));
+  if (already) return;
+  const replaceIdx = state.orders.findIndex(o => !isOrderReady(o));
+  if (replaceIdx !== -1) {
+    state.orders.splice(replaceIdx, 1, generateOrder(null, null, null, kind));
+  }
 }
 
 function maybeInjectPanelOrder() {
@@ -3074,6 +3638,9 @@ function startStationJob(stationId, options = {}) {
       showToast(`Kein unlackiertes ${formatWoodItemName(furn.id, woodId, false)} vorhanden!`, 'warn');
       return false;
     }
+    const carryHandles3d = HANDLES_3D_ELIGIBLE.has(furn.id) &&
+      getHandles3dCount(furn.id, woodId) > getLacqueredFurnitureCount(furn.id, woodId);
+    if (carryHandles3d) consumeHandles3d(furn.id, woodId, 1);
     removeItem(furn.id, 1, woodId, false);
     const paintBase = 18 + furn.planedCost * 1.5;
     const baseDuration = getDuration('paintBooth', paintBase, woodId, 1.0);
@@ -3086,6 +3653,7 @@ function startStationJob(stationId, options = {}) {
       outputKey: furn.id,
       outputQty: 1,
       outputLacquered: true,
+      outputHas3dHandles: carryHandles3d,
       xp: Math.round(furn.xp * 0.25 * wood.xpFactor),
       baseDuration,
       duration: baseDuration,
@@ -3095,6 +3663,87 @@ function startStationJob(stationId, options = {}) {
       carryItem: furn.id,
       bubbleKey: furn.sprite,
       bubbleLacquered: true
+    };
+  } else if (stationId === 'drafting') {
+    const planInfo = PLAN_TYPES_BY_ID[options.planId];
+    if (!planInfo) return false;
+    if (state.workshopLevel < planInfo.reqWorkshop) {
+      Sound.error();
+      showToast(`${planInfo.name} ist erst ab Werkstatt-Stufe ${planInfo.reqWorkshop} verfügbar!`, 'warn');
+      return false;
+    }
+    const baseDuration = getDuration('drafting', PLAN_DRAW_BASE_TIME, 'plan', 1.0);
+    job = {
+      stationId: 'drafting',
+      wood: 'plan',
+      planId: planInfo.id,
+      label: `${planInfo.name} zeichnen`,
+      outputKey: `plan_${planInfo.id}`,
+      outputQty: 1,
+      xp: 22,
+      baseDuration,
+      duration: baseDuration,
+      elapsed: 0,
+      phase: 'queued',
+      workerId: null,
+      carryItem: null,
+      bubbleKey: 'ware_plan'
+    };
+  } else if (stationId === 'laser') {
+    if (getItemCount('planed', woodId) < 1) {
+      Sound.error();
+      showToast(`Kein ${formatWoodItemName('planed', woodId, false)} im Lager!`, 'warn');
+      return false;
+    }
+    removeItem('planed', 1, woodId);
+    const baseDuration = getDuration('laser', LASER_BASE_TIME, woodId, 1.0);
+    const baseLoadDuration = Math.max(0.7, (AUTO_START_BASE_TIME * TIME_SCALE) / SPEED);
+    job = {
+      stationId: 'laser',
+      isAutoMachine: true,
+      wood: woodId,
+      label: `${wood.name} gravieren`,
+      outputKey: 'engraved',
+      outputQty: 1,
+      xp: Math.round(ENGRAVED_BASE_XP * wood.xpFactor),
+      baseDuration,
+      duration: baseDuration,
+      baseLoadDuration,
+      loadDuration: baseLoadDuration,
+      loadElapsed: 0,
+      elapsed: 0,
+      phase: 'queued',
+      workerId: null,
+      carryItem: 'planed',
+      bubbleKey: 'ware_graviert'
+    };
+  } else if (stationId === 'printer3d') {
+    if (getSupplyCount('filament') < PRINTER3D_FILAMENT_COST) {
+      Sound.error();
+      showToast(`Filament fehlt (${PRINTER3D_FILAMENT_COST} Einheiten benötigt) – im Shop unter Material bestellen!`, 'warn');
+      return false;
+    }
+    consumeSupplies({ filament: PRINTER3D_FILAMENT_COST });
+    const baseDuration = getDuration('printer3d', PRINTER3D_BASE_TIME, '3d', 1.0);
+    const baseLoadDuration = Math.max(0.7, (AUTO_START_BASE_TIME * TIME_SCALE) / SPEED);
+    job = {
+      stationId: 'printer3d',
+      isAutoMachine: true,
+      wood: '3d',
+      label: '3D-Teile drucken',
+      outputKey: 'print3d',
+      outputQty: 1,
+      xp: PRINT3D_BASE_XP,
+      baseDuration,
+      duration: baseDuration,
+      baseLoadDuration,
+      loadDuration: baseLoadDuration,
+      loadElapsed: 0,
+      elapsed: 0,
+      phase: 'queued',
+      workerId: null,
+      carryItem: 'filament',
+      bubbleKey: 'ware_3d'
     };
   } else if (stationId === 'workbench') {
     if (options.mode === 'cnc') {
@@ -3137,6 +3786,12 @@ function startStationJob(stationId, options = {}) {
         showToast(`Ab Stufe ${pf.reqLevel} verfügbar!`, 'warn');
         return false;
       }
+      const reqPlanId = getRequiredPlanId(pf.id);
+      if (reqPlanId && getPlanCount(reqPlanId) < 1) {
+        Sound.error();
+        showToast(`📐 ${PLAN_TYPES_BY_ID[reqPlanId].name} fehlt – am Zeichnungsbrett zeichnen!`, 'warn');
+        return false;
+      }
       if (getItemCount('cncParts') < pf.cncPartsCost) {
         Sound.error();
         showToast(`Du brauchst ${pf.cncPartsCost} CNC-Teile!`, 'warn');
@@ -3149,6 +3804,7 @@ function startStationJob(stationId, options = {}) {
         showToast(`${names} fehlt – im Shop unter Material bestellen!`, 'warn');
         return false;
       }
+      if (reqPlanId) removePlan(reqPlanId, 1);
       removeItem('cncParts', pf.cncPartsCost, 'platte');
       consumeSupplies(pf.supplies);
       const baseDuration = getDuration('workbench', pf.baseTime, 'platte', 1.0);
@@ -3177,6 +3833,12 @@ function startStationJob(stationId, options = {}) {
         showToast(`Ab Stufe ${furn.reqLevel} verfügbar!`, 'warn');
         return false;
       }
+      const reqPlanId = getRequiredPlanId(furn.id);
+      if (reqPlanId && getPlanCount(reqPlanId) < 1) {
+        Sound.error();
+        showToast(`📐 ${PLAN_TYPES_BY_ID[reqPlanId].name} fehlt – am Zeichnungsbrett zeichnen!`, 'warn');
+        return false;
+      }
       if (getItemCount('planed', woodId) < furn.planedCost) {
         Sound.error();
         showToast(`Du brauchst ${furn.planedCost} ${formatWoodItemName('planed', woodId, true)}!`, 'warn');
@@ -3189,6 +3851,9 @@ function startStationJob(stationId, options = {}) {
         showToast(`${names} fehlt – im Shop unter Material bestellen!`, 'warn');
         return false;
       }
+      const use3dHandles = Boolean(options.use3dHandles && HANDLES_3D_ELIGIBLE.has(furn.id) && getItemCount('print3d') >= 1);
+      if (reqPlanId) removePlan(reqPlanId, 1);
+      if (use3dHandles) removeItem('print3d', 1, '3d');
       removeItem('planed', furn.planedCost, woodId);
       consumeSupplies(furn.supplies);
       const baseDuration = getDuration('workbench', furn.baseTime, woodId, 1.0);
@@ -3198,9 +3863,10 @@ function startStationJob(stationId, options = {}) {
         jobMode: 'massiv',
         wood: woodId,
         furnitureId: furn.id,
-        label: `${furnName} bauen`,
+        label: `${furnName} bauen${use3dHandles ? ' (3D-Griffe)' : ''}`,
         outputKey: furn.id,
         outputQty: 1,
+        outputHas3dHandles: use3dHandles,
         xp: Math.round(furn.xp * 0.35 * wood.xpFactor),
         baseDuration,
         duration: baseDuration,
@@ -3247,8 +3913,9 @@ function fulfillOrder(orderId) {
   const evalRes = evaluateOrderBonus(order);
   const firstItem = order.items[0] || { key: 'hocker', wood: 'fichte' };
   for (const req of order.items) {
+    const is3d = isPrint3dItem(req.key);
     const isPanel = isPanelItem(req.key);
-    removeItem(req.key, req.qty, isPanel ? 'platte' : (req.wood || 'fichte'), true);
+    removeItem(req.key, req.qty, is3d ? '3d' : (isPanel ? 'platte' : (req.wood || 'fichte')), true, true);
   }
 
   const delivery = {
@@ -3258,6 +3925,8 @@ function fulfillOrder(orderId) {
     items: order.items.map(it => ({ ...it })),
     rewardMoney: evalRes.totalMoney,
     bonusMoney: evalRes.bonusMoney,
+    lacquerBonusMoney: evalRes.lacquerBonusMoney || 0,
+    handles3dBonusMoney: evalRes.handles3dBonusMoney || 0,
     rewardXp: evalRes.totalXp,
     bonusXp: evalRes.bonusXp,
     lacquered: evalRes.lacqueredPiecesUsed > 0,
@@ -3368,13 +4037,23 @@ function skipOrder(orderId) {
 function buyMachineUpgrade(stationId) {
   Sound.unlock();
   const m = MACHINES[stationId];
-  const currentLvl = state.machines[stationId];
+  if (!m) return false;
+  const currentLvl = state.machines[stationId] != null ? state.machines[stationId] : (m.startsUnbuilt ? 0 : 1);
   if (currentLvl >= m.levels.length) return false;
-  const oldInfo = m.levels[currentLvl - 1];
+  const isFirstBuild = currentLvl === 0;
+  const oldInfo = isFirstBuild ? null : m.levels[currentLvl - 1];
   const next = m.levels[currentLvl];
-  if (state.level < next.reqLevel) {
+  const reqWorkshop = next.reqWorkshop || 1;
+  const reqLevel = next.reqLevel || 1;
+
+  if (state.workshopLevel < reqWorkshop) {
     Sound.error();
-    showToast(`Erst ab Stufe ${next.reqLevel} freigeschaltet!`, 'warn');
+    showToast(`Erst ab Werkstatt-Stufe ${reqWorkshop} verfügbar!`, 'warn');
+    return false;
+  }
+  if (state.level < reqLevel) {
+    Sound.error();
+    showToast(`Erst ab Spieler-Stufe ${reqLevel} freigeschaltet!`, 'warn');
     return false;
   }
   if (state.money < next.cost) {
@@ -3385,27 +4064,44 @@ function buyMachineUpgrade(stationId) {
 
   state.money -= next.cost;
   state.machines[stationId] = next.level;
-  addXp(25);
+  addXp(isFirstBuild ? 55 : 25);
   Sound.upgrade();
 
-  // Bau-Animation starten: Staubwolke + Bildwechsel!
+  // Bau-Animation starten: Staubwolke (+ Konfetti bei Neubau) + Bildwechsel!
   const st = getStation(stationId);
-  upgradeAnims[stationId] = {
-    oldKey: oldInfo.sprite,
-    newKey: next.sprite,
-    elapsed: 0,
-    duration: 0.95,
-    swapped: false,
-    title: next.name
-  };
-  spawnUpgradeDustBurst(st.x, st.y - 36, 16);
+  if (st) {
+    upgradeAnims[stationId] = {
+      oldKey: oldInfo ? oldInfo.sprite : null,
+      newKey: next.sprite,
+      elapsed: 0,
+      duration: isFirstBuild ? 1.05 : 0.95,
+      swapped: false,
+      title: next.name,
+      isNewBuilding: isFirstBuild
+    };
+    spawnUpgradeDustBurst(st.x, st.y - 36, isFirstBuild ? 20 : 16);
+    if (isFirstBuild) {
+      spawnConfettiBurst(st.x, st.y - 78, 34, 110, 55);
+    }
+  }
   hoveredStationId = null;
+
+  if (isFirstBuild && camera.zoom > getMinZoom() + 0.08) {
+    resetCameraView(true);
+  }
 
   if (stationId === 'workbench' && next.level >= 4) {
     maybeInjectPanelOrder();
+  } else if (stationId === 'laser') {
+    maybeInjectSpecialOrder('laser');
+  } else if (stationId === 'printer3d') {
+    maybeInjectSpecialOrder('printer3d');
   }
 
-  showToast(`${next.name} gekauft! Wird aufgebaut…`, 'good');
+  const extraTip = stationId === 'printer3d' && getSupplyCount('filament') < PRINTER3D_FILAMENT_COST
+    ? ' Tipp: Bestelle Filament im Shop unter Material!'
+    : '';
+  showToast(`${next.name} gekauft! Wird aufgebaut…${extraTip}`, 'good');
 
   // Shop schliessen, damit man die Bau-Animation auf dem Werkstattboden sieht!
   closeModal();
@@ -3545,12 +4241,14 @@ function trainWorker(workerId) {
   if (w && w.assignedStation) {
     const job = state.stationJobs[w.assignedStation];
     if (job && job.workerId === w.id) {
-      const pct = job.duration > 0 ? Math.min(0.99, job.elapsed / job.duration) : 0;
-      const newDur = Math.max(0.6, (job.baseDuration || job.duration) * nextType.timeFactor);
-      job.workerTimeFactor = nextType.timeFactor;
-      job.duration = newDur;
-      job.elapsed = newDur * pct;
-      if (job.baseLoadDuration) {
+      if (!job.isAutoMachine) {
+        const pct = job.duration > 0 ? Math.min(0.99, job.elapsed / job.duration) : 0;
+        const newDur = Math.max(0.6, (job.baseDuration || job.duration) * nextType.timeFactor);
+        job.workerTimeFactor = nextType.timeFactor;
+        job.duration = newDur;
+        job.elapsed = newDur * pct;
+      }
+      if (job.baseLoadDuration && !job.isAutoMachine) {
         const lpct = job.loadDuration > 0 ? Math.min(0.99, (job.loadElapsed || 0) / job.loadDuration) : 0;
         job.loadDuration = Math.max(0.45, job.baseLoadDuration * nextType.timeFactor);
         job.loadElapsed = job.loadDuration * lpct;
@@ -3679,7 +4377,7 @@ function upgradeWorkshop() {
   resetCameraView(true);
 
   const extraMsg = nextWs.level === 2
-    ? ' Neu: Eiche, Plattenmaterial & Lackieranlage!'
+    ? ' Neu: Eiche, Plattenmaterial, Lackieranlage, CAD, Laser & 3D-Drucker!'
     : (workshopTransition.unlockedWoodName ? ` Neu frei: ${workshopTransition.unlockedWoodName}!` : '');
   showToast(`Werkstatt ausgebaut! ${nextWs.name}!${extraMsg}`, 'good');
   closeModal();
@@ -3743,9 +4441,14 @@ function assignIdleWorkers() {
       const wt = getWorkerTypeInfo(w.type);
       job.workerId = w.id;
       job.workerTimeFactor = wt.timeFactor;
-      job.duration = Math.max(0.6, (job.baseDuration || job.duration) * wt.timeFactor);
-      if (job.baseLoadDuration) {
-        job.loadDuration = Math.max(0.45, job.baseLoadDuration * wt.timeFactor);
+      if (job.isAutoMachine) {
+        job.duration = Math.max(0.6, job.baseDuration || job.duration);
+        job.loadDuration = Math.max(0.5, job.baseLoadDuration || ((AUTO_START_BASE_TIME * TIME_SCALE) / SPEED));
+      } else {
+        job.duration = Math.max(0.6, (job.baseDuration || job.duration) * wt.timeFactor);
+        if (job.baseLoadDuration) {
+          job.loadDuration = Math.max(0.45, job.baseLoadDuration * wt.timeFactor);
+        }
       }
       job.phase = 'walking';
       w.assignedStation = stationId;
@@ -3814,7 +4517,7 @@ function updateWorkers(dt) {
             w.facing = (st.x >= w.x) ? 1 : -1;
             w.bubbleKey = null; // Sprechblase erscheint jetzt direkt über der Station
             w.bubbleWood = null;
-            job.phase = w.assignedStation === 'drying' ? 'loading' : 'working';
+            job.phase = (w.assignedStation === 'drying' || job.isAutoMachine) ? 'loading' : 'working';
           } else {
             w.state = 'idle';
             w.assignedStation = null;
@@ -3969,7 +4672,7 @@ function updateStations(dt) {
     const st = getStation(stationId);
     if (!st) continue;
 
-    if (stationId === 'drying' && job.phase === 'loading') {
+    if ((stationId === 'drying' || job.isAutoMachine) && job.phase === 'loading') {
       job.loadElapsed = (job.loadElapsed || 0) + dt;
       if (Math.random() < dt * 5) {
         spawnParticle('dust', st.x + (Math.random() - 0.5) * 40, st.y - 25);
@@ -3985,17 +4688,17 @@ function updateStations(dt) {
           w.idleTimer = 1.4;
         }
         job.workerId = null;
-        job.phase = 'drying';
+        job.phase = stationId === 'drying' ? 'drying' : 'auto';
         assignIdleWorkers();
       }
       continue;
     }
 
-    if (job.phase === 'working' || (stationId === 'drying' && job.phase === 'drying')) {
+    if (job.phase === 'working' || (stationId === 'drying' && job.phase === 'drying') || (job.isAutoMachine && job.phase === 'auto')) {
       job.elapsed += dt;
       const jobWood = job.wood || 'fichte';
 
-      // Sichtbare Arbeitspartikel pro Station (in passender Holz- oder Sprühnebelfarbe)
+      // Sichtbare Arbeitspartikel pro Station (in passender Holz-, Laser-, 3D- oder Sprühnebelfarbe)
       if (stationId === 'saw' && Math.random() < dt * 18) {
         spawnParticle('sawdust', st.x + (Math.random() - 0.5) * 46, st.y - 44, jobWood);
       } else if (stationId === 'drying' && Math.random() < dt * (state.machines.drying >= 2 ? 12 : 5.5)) {
@@ -4013,13 +4716,25 @@ function updateStations(dt) {
         if (Math.random() < dt * 6) {
           spawnParticle('sparkle', st.x + (Math.random() - 0.5) * 44, st.y - 62 + (Math.random() - 0.5) * 22);
         }
+      } else if (stationId === 'drafting' && Math.random() < dt * 7) {
+        spawnParticle('blueprintSpark', st.x + (Math.random() - 0.5) * 38, st.y - 72 + (Math.random() - 0.5) * 18);
+      } else if (stationId === 'laser') {
+        if (Math.random() < dt * 16) {
+          spawnParticle('laserSpark', st.x - 10 + (Math.random() - 0.5) * 24, st.y - 82 + (Math.random() - 0.5) * 10);
+        }
+        if (Math.random() < dt * 5) {
+          spawnParticle('steam', st.x - 8 + (Math.random() - 0.5) * 18, st.y - 96);
+        }
+      } else if (stationId === 'printer3d' && Math.random() < dt * 10) {
+        spawnParticle('filamentGlow', st.x + (Math.random() - 0.5) * 24, st.y - 64 + (Math.random() - 0.5) * 10);
       } else if (stationId === 'workbench' && Math.random() < dt * 12) {
         spawnParticle((state.machines.workbench >= 4 || job.jobMode === 'cnc') ? 'sparkle' : 'sawdust', st.x + (Math.random() - 0.5) * 50, st.y - 52, jobWood);
       }
 
       if (job.elapsed >= job.duration) {
         const isLacq = Boolean(job.outputLacquered);
-        addItem(job.outputKey, job.outputQty, jobWood, isLacq);
+        const has3dH = Boolean(job.outputHas3dHandles);
+        addItem(job.outputKey, job.outputQty, jobWood, isLacq, has3dH);
         addXp(job.xp);
 
         if (stationId === 'workbench' && (FURNITURE_BY_ID[job.outputKey] || PANEL_FURNITURE_BY_ID[job.outputKey])) {
@@ -4049,11 +4764,27 @@ function updateStations(dt) {
             jobWood,
             true
           );
+        } else if (stationId === 'drafting') {
+          state.stats.plansDrawn = (state.stats.plansDrawn || 0) + 1;
+          const targetWorld = getHudSlotWorldPos('plans');
+          spawnFlyingImage('ware_plan', st.x, st.y - 72, targetWorld.x, targetWorld.y, 'plan', false);
+        } else if (stationId === 'laser') {
+          state.stats.engravedMade = (state.stats.engravedMade || 0) + 1;
+          const targetWorld = getHudSlotWorldPos('engraved');
+          spawnFlyingImage('ware_graviert', st.x, st.y - 72, targetWorld.x, targetWorld.y, jobWood, false);
+        } else if (stationId === 'printer3d') {
+          state.stats.prints3dMade = (state.stats.prints3dMade || 0) + 1;
+          const targetWorld = getHudSlotWorldPos('print3d');
+          spawnFlyingImage('ware_3d', st.x, st.y - 72, targetWorld.x, targetWorld.y, '3d', false);
         }
         Sound.complete();
 
         const itemLabel = formatWoodItemName(job.outputKey, jobWood, job.outputQty > 1);
-        const label = isLacq ? `✨ ${itemLabel} (lackiert)` : `+${job.outputQty} ${itemLabel}`;
+        const label = isLacq
+          ? `✨ ${itemLabel} (lackiert)`
+          : has3dH
+            ? `🧩 +1 ${itemLabel} (3D-Griffe)`
+            : `+${job.outputQty} ${itemLabel}`;
         addFloatingText(st.x, st.y - 105, label, isLacq ? '#ffe66d' : '#fff394', 20);
         for (let i = 0; i < (isLacq ? 18 : 12); i++) {
           spawnParticle('sparkle', st.x + (Math.random() - 0.5) * 76, st.y - 54 + (Math.random() - 0.5) * 44);
@@ -4168,7 +4899,17 @@ function updateOutgoingDeliveries(dt) {
           for (let k = 0; k < 16; k++) {
             spawnParticle('sparkle', vs.x + (Math.random() - 0.5) * 100, vs.y - 65 + (Math.random() - 0.5) * 60);
           }
-          showToast(`✨ ${driverLabel} ist zurück! +${totalMoney} CHF (+${del.bonusMoney} Lack-Bonus, +${del.bonusXp} Bonus-XP)!`, 'good');
+          const bonusParts = [];
+          if ((del.lacquerBonusMoney || 0) > 0 || (del.lacquered && !(del.handles3dBonusMoney > 0))) {
+            bonusParts.push(`+${del.lacquerBonusMoney || del.bonusMoney} Lack-Bonus`);
+          }
+          if ((del.handles3dBonusMoney || 0) > 0) {
+            bonusParts.push(`+${del.handles3dBonusMoney} 3D-Griffe`);
+          }
+          if (del.bonusXp > 0) {
+            bonusParts.push(`+${del.bonusXp} Bonus-XP`);
+          }
+          showToast(`✨ ${driverLabel} ist zurück! +${totalMoney} CHF (${bonusParts.join(', ')})!`, 'good');
         } else {
           showToast(`🚐 ${driverLabel} ist zurück! +${totalMoney} CHF & +${totalXp} XP`, 'good');
         }
@@ -4457,6 +5198,39 @@ function spawnParticle(type, x, y, woodId = 'fichte') {
       life: 0.65 + Math.random() * 0.4,
       maxLife: 1.05,
       color: Math.random() < 0.5 ? '#fff275' : '#ffffff'
+    });
+  } else if (type === 'laserSpark') {
+    particles.push({
+      type: 'sparkle', x, y,
+      vx: (Math.random() - 0.5) * 42,
+      vy: -20 - Math.random() * 34,
+      g: 48,
+      size: 3.2 + Math.random() * 2.5,
+      life: 0.32 + Math.random() * 0.25,
+      maxLife: 0.57,
+      color: Math.random() < 0.55 ? '#ff422e' : '#ffba52'
+    });
+  } else if (type === 'filamentGlow') {
+    particles.push({
+      type: 'sparkle', x, y,
+      vx: (Math.random() - 0.5) * 24,
+      vy: -16 - Math.random() * 24,
+      g: 15,
+      size: 3 + Math.random() * 2.2,
+      life: 0.4 + Math.random() * 0.28,
+      maxLife: 0.68,
+      color: Math.random() < 0.6 ? '#ff9138' : '#ffe07a'
+    });
+  } else if (type === 'blueprintSpark') {
+    particles.push({
+      type: 'sparkle', x, y,
+      vx: (Math.random() - 0.5) * 28,
+      vy: -18 - Math.random() * 24,
+      g: 10,
+      size: 3.4 + Math.random() * 2.4,
+      life: 0.45 + Math.random() * 0.3,
+      maxLife: 0.75,
+      color: Math.random() < 0.55 ? '#66b3ff' : '#ffffff'
     });
   } else if (type === 'dustCloud') {
     particles.push({
@@ -4972,14 +5746,80 @@ function drawStationSprite(stationId, time) {
       scaleX = Math.max(0.2, elastic);
       scaleY = Math.max(0.2, elastic);
     }
-  } else if (job && (job.phase === 'working' || job.phase === 'drying')) {
+  } else if (job && (job.phase === 'working' || job.phase === 'drying' || job.phase === 'auto')) {
     // Lebendiges leichtes Arbeiten der Maschine
-    const vib = Math.sin(time * (stationId === 'drying' ? 5 : 18));
-    scaleX = 1 + vib * 0.014;
-    scaleY = 1 - vib * 0.014;
+    const vib = Math.sin(time * (stationId === 'drying' ? 5 : (stationId === 'laser' || stationId === 'printer3d' ? 9 : 18)));
+    scaleX = 1 + vib * (stationId === 'laser' || stationId === 'printer3d' ? 0.008 : 0.014);
+    scaleY = 1 - vib * (stationId === 'laser' || stationId === 'printer3d' ? 0.008 : 0.014);
   }
 
   drawSpriteAnchored(spriteKey, st.x, st.y, { scaleX, scaleY, rot });
+
+  // v0.11: Spezielle Maschinen-Animationen (rotes Laserlicht-Glimmen & beweglicher 3D-Druckkopf)
+  if (!anim && job && job.phase === 'auto') {
+    if (stationId === 'laser') {
+      const scanX = st.x - 10 + Math.sin(time * 4.4) * 14;
+      const scanY = st.y - 78 + Math.cos(time * 6.8) * 5;
+      const pulse = 0.72 + Math.sin(time * 16) * 0.28;
+      ctx.save();
+      // Rotes Laserlicht-Glimmen im Sichtfenster
+      const glow = ctx.createRadialGradient(scanX, scanY, 2, scanX, scanY, 28);
+      glow.addColorStop(0, `rgba(255, 70, 45, ${0.72 * pulse})`);
+      glow.addColorStop(0.45, `rgba(255, 25, 20, ${0.34 * pulse})`);
+      glow.addColorStop(1, 'rgba(255, 20, 20, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(scanX, scanY, 28, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Roter Laserstrahl von der Optik aufs Holz
+      ctx.strokeStyle = `rgba(255, 55, 40, ${0.88 * pulse})`;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(scanX, st.y - 97);
+      ctx.lineTo(scanX, scanY);
+      ctx.stroke();
+
+      // Heller Brennpunkt
+      ctx.fillStyle = '#fff3d6';
+      ctx.beginPath();
+      ctx.arc(scanX, scanY, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (stationId === 'printer3d') {
+      const slide = Math.sin(time * 4.6);
+      const layerLift = Math.min(1, job.elapsed / Math.max(1, job.duration)) * 7;
+      const headX = st.x + 2 + slide * 13;
+      const headY = st.y - 68 + slide * 4 - layerLift * 0.5;
+      ctx.save();
+      // Bewegliche Druckkopf-Führung (Schlitten auf der Achse)
+      ctx.fillStyle = '#475569';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1.6;
+      drawRoundedRect(headX - 8, headY - 7, 16, 13, 3);
+      ctx.fill();
+      ctx.stroke();
+
+      // Beheizte Düse & oranges Filament-Glimmen
+      const nozGlow = ctx.createRadialGradient(headX, headY + 10, 1, headX, headY + 10, 16);
+      nozGlow.addColorStop(0, 'rgba(255, 165, 45, 0.85)');
+      nozGlow.addColorStop(0.5, 'rgba(255, 110, 25, 0.35)');
+      nozGlow.addColorStop(1, 'rgba(255, 110, 25, 0)');
+      ctx.fillStyle = nozGlow;
+      ctx.beginPath();
+      ctx.arc(headX, headY + 10, 16, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ff9830';
+      ctx.beginPath();
+      ctx.moveTo(headX - 3, headY + 6);
+      ctx.lineTo(headX + 3, headY + 6);
+      ctx.lineTo(headX, headY + 11);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
 }
 
 function drawWorkerSprite(w, time) {
@@ -5126,11 +5966,15 @@ function drawSpeechBubble(x, y, spriteKey, time, phaseOffset = 0, woodId = null,
   const bob = Math.sin(time * 5 + phaseOffset) * 2.5;
   const by = y + bob;
   const isPlatte = woodId === 'platte';
-  const wood = (!isPlatte && woodId) ? WOOD_TYPES[woodId] : null;
+  const is3d = woodId === '3d';
+  const isPlan = woodId === 'plan';
+  const wood = (!isPlatte && !is3d && !isPlan && woodId) ? WOOD_TYPES[woodId] : null;
 
   ctx.save();
   ctx.fillStyle = lacquered ? '#fffbe2' : '#fffdf5';
-  ctx.strokeStyle = lacquered ? '#d99814' : (isPlatte ? '#3a6b7d' : (wood ? wood.borderColor : '#6c3e18'));
+  ctx.strokeStyle = lacquered
+    ? '#d99814'
+    : (isPlatte ? '#3a6b7d' : (is3d ? '#c26415' : (isPlan ? '#2f659e' : (wood ? wood.borderColor : '#6c3e18'))));
   ctx.lineWidth = lacquered ? 2.8 : 2.4;
 
   // Runde Sprechblase
@@ -5164,9 +6008,9 @@ function drawSpeechBubble(x, y, spriteKey, time, phaseOffset = 0, woodId = null,
     ctx.drawImage(img, x - dw * 0.5, by - dh * 0.5, dw, dh);
   }
 
-  // Farbton-Punkt der Holzart oder Platte
-  if (wood || isPlatte) {
-    ctx.fillStyle = isPlatte ? '#e5f2f7' : wood.color;
+  // Farbton-Punkt der Holzart, Platte, 3D oder Plan
+  if (wood || isPlatte || is3d || isPlan) {
+    ctx.fillStyle = isPlatte ? '#e5f2f7' : (is3d ? '#f0832a' : (isPlan ? '#3d7ec2' : wood.color));
     ctx.strokeStyle = isPlatte ? '#3a6b7d' : '#ffffff';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -5199,7 +6043,13 @@ function drawStationOverlays(time) {
 
     // --- NAMENSSCHILD UNTER DER STATION ---
     let labelText = '';
-    if (MACHINES[id]) {
+    if (id === 'drafting') {
+      labelText = lvl >= 2 ? 'Computer / CAD' : 'Zeichnungsbrett';
+    } else if (id === 'laser') {
+      labelText = 'Lasergravur';
+    } else if (id === 'printer3d') {
+      labelText = '3D-Drucker';
+    } else if (MACHINES[id]) {
       labelText = `${st.name} · St.${lvl}`;
     } else if (id === 'lumberyard') {
       labelText = `${st.name} (${getItemCount('logs')})`;
@@ -5232,10 +6082,10 @@ function drawStationOverlays(time) {
     let pct = 0;
     let remText = 'Wartet…';
     if (job.phase === 'loading') {
-      pct = Math.min(1, (job.loadElapsed || 0) / job.loadDuration) * 0.15;
-      remText = 'Stapeln…';
-    } else if (job.phase === 'working' || job.phase === 'drying') {
-      pct = Math.min(1, job.elapsed / job.duration);
+      pct = Math.min(1, (job.loadElapsed || 0) / Math.max(0.1, job.loadDuration)) * 0.15;
+      remText = id === 'drying' ? 'Stapeln…' : 'Startet…';
+    } else if (job.phase === 'working' || job.phase === 'drying' || job.phase === 'auto') {
+      pct = Math.min(1, job.elapsed / Math.max(0.1, job.duration));
       const rem = Math.max(0.1, job.duration - job.elapsed);
       remText = formatSeconds(rem);
     }
@@ -5260,6 +6110,15 @@ function drawStationOverlays(time) {
       if (id === 'paintBooth') {
         fillGrad.addColorStop(0, '#ffe366');
         fillGrad.addColorStop(1, '#df9a18');
+      } else if (id === 'laser') {
+        fillGrad.addColorStop(0, '#ff7657');
+        fillGrad.addColorStop(1, '#cf3220');
+      } else if (id === 'printer3d') {
+        fillGrad.addColorStop(0, '#ffb04f');
+        fillGrad.addColorStop(1, '#d66810');
+      } else if (id === 'drafting') {
+        fillGrad.addColorStop(0, '#66b5ff');
+        fillGrad.addColorStop(1, '#2b6cb0');
       } else if (id === 'panelSaw' || job.wood === 'platte') {
         fillGrad.addColorStop(0, '#6bd3dc');
         fillGrad.addColorStop(1, '#2b8fa3');
@@ -5581,9 +6440,18 @@ const elSlotCncParts = document.getElementById('inv-slot-cncParts');
 const elInvLeim = document.getElementById('inv-leim');
 const elInvSchrauben = document.getElementById('inv-schrauben');
 const elInvDuebel = document.getElementById('inv-duebel');
+const elInvFilament = document.getElementById('inv-filament');
 const elSlotLeim = document.getElementById('inv-slot-leim');
 const elSlotSchrauben = document.getElementById('inv-slot-schrauben');
 const elSlotDuebel = document.getElementById('inv-slot-duebel');
+const elSlotFilament = document.getElementById('inv-slot-filament');
+const elInvPlans = document.getElementById('inv-plans');
+const elSlotPlans = document.getElementById('inv-slot-plans');
+const elInvEngraved = document.getElementById('inv-engraved');
+const elSlotEngraved = document.getElementById('inv-slot-engraved');
+const elInvDotsEngraved = document.getElementById('inv-dots-engraved');
+const elInvPrint3d = document.getElementById('inv-print3d');
+const elSlotPrint3d = document.getElementById('inv-slot-print3d');
 const elInvImgFurniture = document.getElementById('inv-img-furniture');
 const elTransitBar = document.getElementById('transit-bar');
 const elBtnTransitIncoming = document.getElementById('btn-transit-incoming');
@@ -5797,16 +6665,42 @@ function updateHud() {
     }
   }
 
-  // Kleinmaterial-Bestand oben (rot blinkend, wenn < 10)
+  // Kleinmaterial-Bestand oben (rot blinkend, wenn niedrig)
   const leimCnt = getSupplyCount('leim');
   const schrCnt = getSupplyCount('schrauben');
   const duebCnt = getSupplyCount('duebel');
+  const filCnt = getSupplyCount('filament');
   if (elInvLeim) elInvLeim.textContent = leimCnt;
   if (elInvSchrauben) elInvSchrauben.textContent = schrCnt;
   if (elInvDuebel) elInvDuebel.textContent = duebCnt;
+  if (elInvFilament) elInvFilament.textContent = filCnt;
   if (elSlotLeim) elSlotLeim.classList.toggle('low-stock', leimCnt < SUPPLY_LOW_THRESHOLD);
   if (elSlotSchrauben) elSlotSchrauben.classList.toggle('low-stock', schrCnt < SUPPLY_LOW_THRESHOLD);
   if (elSlotDuebel) elSlotDuebel.classList.toggle('low-stock', duebCnt < SUPPLY_LOW_THRESHOLD);
+
+  // v0.11: Pläne, Gravierte Produkte, 3D-Waren & Filament im HUD
+  const plansTotal = getTotalPlansCount();
+  const engravedTotal = getItemCount('engraved');
+  const print3dTotal = getItemCount('print3d');
+  const showPlansSlot = isDraftingUnlocked() || plansTotal > 0;
+  const showEngravedSlot = isLaserUnlocked() || engravedTotal > 0;
+  const showPrint3dSlot = isPrinter3dUnlocked() || print3dTotal > 0;
+  const showFilamentSlot = isPrinter3dUnlocked() || filCnt > 0;
+
+  if (elInvPlans) elInvPlans.textContent = plansTotal;
+  if (elSlotPlans) elSlotPlans.classList.toggle('hidden', !showPlansSlot);
+
+  if (elInvEngraved) elInvEngraved.textContent = engravedTotal;
+  if (elSlotEngraved) elSlotEngraved.classList.toggle('hidden', !showEngravedSlot);
+  if (elInvDotsEngraved) renderHudWoodDots(elInvDotsEngraved, state.inv.engraved || createWoodStock());
+
+  if (elInvPrint3d) elInvPrint3d.textContent = print3dTotal;
+  if (elSlotPrint3d) elSlotPrint3d.classList.toggle('hidden', !showPrint3dSlot);
+
+  if (elSlotFilament) {
+    elSlotFilament.classList.toggle('hidden', !showFilamentSlot);
+    elSlotFilament.classList.toggle('low-stock', isPrinter3dUnlocked() && filCnt < SUPPLIES.filament.lowThreshold);
+  }
 
   // Passende Stamm-, Bretter- & Möbel-Icons je nach Bestand
   if (elInvImgLogs) elInvImgLogs.src = ASSET_FILES[WOOD_TYPES[pickDominantWood(state.inv.logs)].logSprite];
@@ -5846,7 +6740,12 @@ function updateHud() {
     elOrdersSub.textContent = `${state.orders.length} offen`;
   }
 
-  const lowSupplyNeedShop = SUPPLY_IDS.some(id => getSupplyCount(id) < SUPPLY_LOW_THRESHOLD && state.money >= SUPPLIES[id].price);
+  const lowSupplyNeedShop = SUPPLY_IDS.some(id => {
+    const s = SUPPLIES[id];
+    if (s.forPrinter3d && !isPrinter3dUnlocked()) return false;
+    const thresh = s.lowThreshold != null ? s.lowThreshold : SUPPLY_LOW_THRESHOLD;
+    return getSupplyCount(id) < thresh && state.money >= s.price;
+  });
   if (hasAffordableUpgrade() || lowSupplyNeedShop) {
     elBadgeShop.classList.remove('hidden');
   } else {
@@ -6044,12 +6943,13 @@ function safeRefreshOpenModal(allowedTypes = null) {
 }
 
 function openStationModal(stationId, tab = null) {
-  if (BUILDINGS[stationId] && !isStationBuilt(stationId)) {
-    openNamedModal('shop', { scrollToId: 'shop-section-buildings' });
+  if (!isStationBuilt(stationId)) {
+    const scrollTarget = BUILDINGS[stationId] ? 'shop-section-buildings' : 'shop-section-machines';
+    openNamedModal('shop', { scrollToId: scrollTarget });
     return;
   }
   cancelActiveGestures();
-  openModal = { type: 'station', stationId, selectedWood: null, tab: tab || 'massiv' };
+  openModal = { type: 'station', stationId, selectedWood: null, tab: tab || 'massiv', use3dHandlesByFurn: {} };
   renderModal();
   elBackdrop.classList.remove('hidden');
 }
@@ -6178,14 +7078,307 @@ function renderWoodBadgeHtml(woodId, extraClass = '') {
   if (woodId === 'platte') {
     return `<span class="wood-badge wood-badge-platte ${extraClass}"><i class="wood-dot wood-platte"></i>Platte</span>`;
   }
+  if (woodId === '3d') {
+    return `<span class="wood-badge wood-badge-3d ${extraClass}"><i class="wood-dot wood-3d"></i>3D-Druck</span>`;
+  }
+  if (woodId === 'plan') {
+    return `<span class="wood-badge wood-badge-plan ${extraClass}"><i class="wood-dot wood-plan"></i>📐 Plan</span>`;
+  }
   const w = WOOD_TYPES[woodId] || WOOD_TYPES.fichte;
   return `<span class="wood-badge wood-badge-${w.id} ${extraClass}"><i class="wood-dot wood-${w.id}"></i>${w.name}</span>`;
 }
 
 function renderStationModal(stationId) {
-  // Nicht gekaufte Anlagen werden nur über den Shop gekauft (v0.10)
-  if (BUILDINGS[stationId] && !isStationBuilt(stationId)) {
-    openNamedModal('shop', { scrollToId: 'shop-section-buildings' });
+  // Nicht gekaufte Anlagen/Maschinen werden nur über den Shop gekauft (v0.10 / v0.11)
+  if (!isStationBuilt(stationId)) {
+    const scrollTarget = BUILDINGS[stationId] ? 'shop-section-buildings' : 'shop-section-machines';
+    openNamedModal('shop', { scrollToId: scrollTarget });
+    return;
+  }
+
+  // --- ZEICHNUNGSBRETT / COMPUTER (CAD) – PLÄNE ZEICHNEN (v0.11) ---
+  if (stationId === 'drafting') {
+    const info = getMachineInfo('drafting') || MACHINES.drafting.levels[0];
+    const job = state.stationJobs.drafting;
+    const workerFactorPreview = getPreviewWorkerTimeFactor();
+    const drawDur = getDuration('drafting', PLAN_DRAW_BASE_TIME, 'plan', workerFactorPreview);
+    const wsInfo = getWorkshopInfo();
+
+    elModalTitle.textContent = info.level >= 2 ? 'Computer / CAD 📐' : 'Zeichnungsbrett 📐';
+    elModalSub.textContent = `Stufe ${info.level}: ${info.name} (×${info.factor}) – Baupläne für Bank, Tisch, Schrank, Küche & Korpus.`;
+
+    const summary = document.createElement('div');
+    summary.className = 'station-summary';
+    summary.innerHTML = `
+      <div class="station-summary-main">
+        <img src="${ASSET_FILES[info.sprite]}" class="station-preview-img" alt="${info.name}">
+        <div class="station-stats">
+          <span class="stat-chip good">Pläne im Lager: ${getTotalPlansCount()}</span>
+          <span class="stat-chip">Station: ×${info.factor}</span>
+          ${wsInfo.speedBonusPct > 0 ? `<span class="stat-chip good">Werkstatt: +${wsInfo.speedBonusPct}%</span>` : ''}
+          <span class="stat-chip">Dauer: ca. ${formatSeconds(drawDur)}</span>
+          <span class="stat-chip ${job ? 'good' : ''}">${job ? 'Aktiv: ' + job.label : 'Bereit (auch Lehrling)'}</span>
+        </div>
+      </div>
+    `;
+    if (info.level < MACHINES.drafting.levels.length) {
+      const upBtn = document.createElement('button');
+      upBtn.type = 'button';
+      upBtn.className = 'small-skip-btn';
+      upBtn.textContent = 'Upgrade Computer/CAD →';
+      upBtn.onclick = () => openNamedModal('shop', { scrollToId: 'shop-section-machines' });
+      summary.appendChild(upBtn);
+    }
+    elModalBody.appendChild(summary);
+
+    const grid = document.createElement('div');
+    grid.className = 'card-grid';
+
+    for (const p of PLAN_TYPES) {
+      const wsLocked = state.workshopLevel < p.reqWorkshop;
+      const haveCnt = getPlanCount(p.id);
+      const card = document.createElement('div');
+      card.className = `game-card ${wsLocked ? 'locked' : (!job ? 'ready' : '')}`;
+      card.innerHTML = `
+        <div class="card-media">
+          <img src="${ASSET_FILES[p.sprite]}" alt="${p.name}">
+          ${renderWoodBadgeHtml('plan', 'media-wood-badge')}
+          ${wsLocked ? '<div class="wood-lock-overlay" aria-hidden="true">🔒</div>' : ''}
+        </div>
+        <div>
+          <div class="card-top">
+            <h3 class="card-title">${p.name}</h3>
+            <span class="card-badge ${wsLocked ? 'lock' : (haveCnt > 0 ? 'done' : '')}">
+              ${wsLocked ? `Werkst. St.${p.reqWorkshop}` : `Lager: ${haveCnt}`}
+            </span>
+          </div>
+          <p class="card-desc">${p.desc}</p>
+        </div>
+        <div class="req-list">
+          <div class="req-row ok">
+            <span>Ergebnis</span>
+            <span class="req-supply-wrap"><img src="assets/ware_plan.png" class="req-supply-icon" alt="">1× ${p.name}</span>
+          </div>
+          <div class="req-row">
+            <span>Zeichenzeit</span>
+            <span>ca. ${formatSeconds(drawDur)}</span>
+          </div>
+        </div>
+      `;
+
+      const drawBtn = document.createElement('button');
+      drawBtn.type = 'button';
+      drawBtn.className = 'modal-btn btn-blue';
+      drawBtn.disabled = wsLocked || Boolean(job);
+      drawBtn.textContent = wsLocked
+        ? `🔒 ab Werkstatt-Stufe ${p.reqWorkshop}`
+        : job
+          ? 'Zeichnet gerade…'
+          : `📐 ${p.name} zeichnen`;
+      drawBtn.onclick = () => startStationJob('drafting', { planId: p.id });
+      card.appendChild(drawBtn);
+      grid.appendChild(card);
+    }
+    elModalBody.appendChild(grid);
+    return;
+  }
+
+  // --- LASERGRAVURMASCHINE (SELBSTSTÄNDIG NACH 3 S START, v0.11) ---
+  if (stationId === 'laser') {
+    const job = state.stationJobs.laser;
+    const availWoods = getAvailableWoodsForInput('planed');
+    if (!openModal.selectedWood || !availWoods.includes(openModal.selectedWood)) {
+      openModal.selectedWood = availWoods.length > 0 ? availWoods[0] : 'fichte';
+    }
+    const selWood = openModal.selectedWood;
+    const selWoodInfo = WOOD_TYPES[selWood] || WOOD_TYPES.fichte;
+    const selCount = getItemCount('planed', selWood);
+    const dur = getDuration('laser', LASER_BASE_TIME, selWood, 1.0);
+    const startDur = Math.max(0.7, (AUTO_START_BASE_TIME * TIME_SCALE) / SPEED);
+    const estValue = Math.round(ENGRAVED_BASE_VALUE * selWoodInfo.valueFactor);
+
+    elModalTitle.textContent = 'Lasergravurmaschine 🔴';
+    elModalSub.textContent = 'Mitarbeiter startet kurz (3 s) – danach graviert der Laser selbstständig!';
+
+    const summary = document.createElement('div');
+    summary.className = 'station-summary';
+    summary.innerHTML = `
+      <div class="station-summary-main">
+        <img src="assets/laser.png" class="station-preview-img" alt="Lasergravurmaschine">
+        <div class="station-stats">
+          <span class="stat-chip good">Graviert auf Lager: ${getItemCount('engraved')}</span>
+          <span class="stat-chip">Start: ca. ${formatSeconds(startDur)} · Laser: ca. ${formatSeconds(dur)}</span>
+          <span class="stat-chip">Wert (${selWoodInfo.name}): ~${estValue} CHF</span>
+          <span class="stat-chip ${job ? 'good' : ''}">${job ? 'Aktiv: ' + job.label : 'Bereit (selbstständig)'}</span>
+        </div>
+      </div>
+    `;
+    elModalBody.appendChild(summary);
+
+    const pickerSec = document.createElement('div');
+    pickerSec.className = 'wood-picker-section';
+    if (availWoods.length > 0) {
+      pickerSec.innerHTML = `<div class="wood-picker-label">Gehobeltes Brett wählen (auf Lager):</div>`;
+      const row = document.createElement('div');
+      row.className = 'wood-picker-row';
+      for (const wId of availWoods) {
+        const w = WOOD_TYPES[wId];
+        const cnt = getItemCount('planed', wId);
+        const wDur = getDuration('laser', LASER_BASE_TIME, wId, 1.0);
+        const pickBtn = document.createElement('button');
+        pickBtn.type = 'button';
+        pickBtn.className = `wood-pick-btn ${wId === selWood ? 'active' : ''}`;
+        pickBtn.innerHTML = `
+          <img src="${ASSET_FILES[w.boardSprite]}" alt="${w.name}">
+          <span class="wood-pick-info">
+            <strong><i class="wood-dot wood-${wId}"></i>${w.name}</strong>
+            <small>Vorrat: ${cnt} · ${formatSeconds(wDur)} · ~${Math.round(ENGRAVED_BASE_VALUE * w.valueFactor)} CHF</small>
+          </span>
+        `;
+        pickBtn.onclick = () => {
+          Sound.tap();
+          openModal.selectedWood = wId;
+          renderModal();
+        };
+        row.appendChild(pickBtn);
+      }
+      pickerSec.appendChild(row);
+    } else {
+      pickerSec.innerHTML = `<div class="wood-picker-label">Keine gehobelten Bretter im Lager – hoble zuerst trockene Bretter!</div>`;
+    }
+    elModalBody.appendChild(pickerSec);
+
+    const card = document.createElement('div');
+    card.className = `game-card ${!job && selCount >= 1 ? 'ready' : ''}`;
+    card.innerHTML = `
+      <div class="card-media">
+        <img src="assets/ware_graviert.png" alt="Graviertes Schild & Untersetzer">
+        ${renderWoodBadgeHtml(selWood, 'media-wood-badge')}
+      </div>
+      <div>
+        <div class="card-top">
+          <h3 class="card-title">${formatWoodItemName('engraved', selWood, false)}</h3>
+          <span class="card-badge">Lager: ${getItemCount('engraved', selWood)}</span>
+        </div>
+        <p class="card-desc">Edles graviertes Schild &amp; Untersetzer-Set aus ${selWoodInfo.name} für Geschenke und Kombi-Aufträge.</p>
+      </div>
+      <div class="req-list">
+        <div class="req-row ${selCount >= 1 ? 'ok' : 'missing'}">
+          <span>${selWoodInfo.name} gehobelt</span>
+          <span>${availWoods.length > 0 ? selCount : 0} / 1</span>
+        </div>
+        <div class="req-row">
+          <span>Gravurzeit (selbstständig)</span>
+          <span>ca. ${formatSeconds(dur)}</span>
+        </div>
+      </div>
+    `;
+    const startBtn = document.createElement('button');
+    startBtn.type = 'button';
+    startBtn.className = 'modal-btn btn-green';
+    startBtn.disabled = Boolean(job) || selCount < 1;
+    startBtn.textContent = job
+      ? 'Laser graviert gerade…'
+      : selCount < 1
+        ? 'Kein gehobeltes Brett vorhanden'
+        : `🔴 ${selWoodInfo.name} gravieren starten (${formatSeconds(dur)})`;
+    startBtn.onclick = () => startStationJob('laser', { wood: selWood });
+    card.appendChild(startBtn);
+    elModalBody.appendChild(card);
+
+    if (availWoods.length === 0 && !job) {
+      const goPlaner = document.createElement('button');
+      goPlaner.type = 'button';
+      goPlaner.className = 'small-skip-btn';
+      goPlaner.textContent = 'Zur Hobelstation →';
+      goPlaner.onclick = () => openStationModal('planer');
+      elModalBody.appendChild(goPlaner);
+    }
+    return;
+  }
+
+  // --- 3D-DRUCKER (SELBSTSTÄNDIG NACH 3 S START, VERBRAUCHT FILAMENT, v0.11) ---
+  if (stationId === 'printer3d') {
+    const job = state.stationJobs.printer3d;
+    const filCount = getSupplyCount('filament');
+    const filTransit = getIncomingCountFor('supply', 'filament');
+    const hasFil = filCount >= PRINTER3D_FILAMENT_COST;
+    const dur = getDuration('printer3d', PRINTER3D_BASE_TIME, '3d', 1.0);
+    const startDur = Math.max(0.7, (AUTO_START_BASE_TIME * TIME_SCALE) / SPEED);
+    const stock3d = getItemCount('print3d');
+
+    elModalTitle.textContent = '3D-Drucker 🧩';
+    elModalSub.textContent = 'Mitarbeiter startet kurz (3 s) – danach druckt der 3D-Drucker selbstständig!';
+
+    const summary = document.createElement('div');
+    summary.className = 'station-summary';
+    summary.innerHTML = `
+      <div class="station-summary-main">
+        <img src="assets/drucker3d.png" class="station-preview-img" alt="3D-Drucker">
+        <div class="station-stats">
+          <span class="stat-chip ${hasFil ? 'good' : ''}">Filament: ${filCount}${filTransit > 0 ? ` (+${filTransit} 🚚)` : ''}</span>
+          <span class="stat-chip good">3D-Waren auf Lager: ${stock3d}</span>
+          <span class="stat-chip">Start: ca. ${formatSeconds(startDur)} · Druck: ca. ${formatSeconds(dur)}</span>
+          <span class="stat-chip ${job ? 'good' : ''}">${job ? 'Aktiv: ' + job.label : 'Bereit (selbstständig)'}</span>
+        </div>
+      </div>
+    `;
+    elModalBody.appendChild(summary);
+
+    const card = document.createElement('div');
+    card.className = `game-card ${!job && hasFil ? 'ready' : ''}`;
+    card.innerHTML = `
+      <div class="card-media">
+        <img src="assets/ware_3d.png" alt="3D-Druckwaren">
+        ${renderWoodBadgeHtml('3d', 'media-wood-badge')}
+      </div>
+      <div>
+        <div class="card-top">
+          <h3 class="card-title">3D-Druckwaren (Griffe, Figuren &amp; Haken)</h3>
+          <span class="card-badge">Wert: ~${PRINT3D_BASE_VALUE} CHF</span>
+        </div>
+        <p class="card-desc">Für 3D-Aufträge, Direktverkauf – oder optional als «+1 Satz 3D-Griffe» (+15 % Ertrag) bei Schrank &amp; Küche!</p>
+      </div>
+      <div class="req-list">
+        <div class="req-row ${hasFil ? 'ok' : 'missing'}">
+          <span class="req-supply-wrap">
+            <img src="assets/mat_filament.png" class="req-supply-icon" alt="">
+            <span>Filament</span>
+          </span>
+          <span>${filCount} / ${PRINTER3D_FILAMENT_COST}</span>
+        </div>
+        <div class="req-row">
+          <span>Druckzeit (selbstständig)</span>
+          <span>ca. ${formatSeconds(dur)}</span>
+        </div>
+      </div>
+    `;
+
+    if (!hasFil) {
+      const warnBox = document.createElement('div');
+      warnBox.className = 'supply-missing-notice';
+      warnBox.innerHTML = `<span>⚠️ Filament fehlt (${PRINTER3D_FILAMENT_COST} Einh. nötig) – 1 Rolle = 10 Einh. im Shop!</span>`;
+      const goShop = document.createElement('button');
+      goShop.type = 'button';
+      goShop.className = 'small-skip-btn';
+      goShop.textContent = 'Filament bestellen →';
+      goShop.onclick = () => openNamedModal('shop', { scrollToId: 'shop-section-material' });
+      warnBox.appendChild(goShop);
+      card.appendChild(warnBox);
+    }
+
+    const startBtn = document.createElement('button');
+    startBtn.type = 'button';
+    startBtn.className = 'modal-btn btn-green';
+    startBtn.disabled = Boolean(job) || !hasFil;
+    startBtn.textContent = job
+      ? '3D-Drucker druckt gerade…'
+      : !hasFil
+        ? 'Filament fehlt – im Shop bestellen'
+        : `🧩 3D-Druck starten (-${PRINTER3D_FILAMENT_COST} Filament · ${formatSeconds(dur)})`;
+    startBtn.onclick = () => startStationJob('printer3d');
+    card.appendChild(startBtn);
+    elModalBody.appendChild(card);
     return;
   }
 
@@ -6716,9 +7909,13 @@ function renderStationModal(stationId) {
 
       for (const pf of PANEL_FURNITURE) {
         const lvlLocked = state.level < pf.reqLevel;
+        const reqPlanId = getRequiredPlanId(pf.id);
+        const planInfo = reqPlanId ? PLAN_TYPES_BY_ID[reqPlanId] : null;
+        const havePlan = reqPlanId ? getPlanCount(reqPlanId) : 1;
+        const hasPlan = !reqPlanId || havePlan >= 1;
         const missingSup = getMissingSupplies(pf.supplies);
         const hasSupplies = missingSup.length === 0;
-        const canBuild = !lvlLocked && cncAvail >= pf.cncPartsCost && hasSupplies;
+        const canBuild = !lvlLocked && hasPlan && cncAvail >= pf.cncPartsCost && hasSupplies;
         const buildTime = getDuration('workbench', pf.baseTime, 'platte', workerFactorPreview);
         const stockPf = getItemCount(pf.id);
 
@@ -6728,6 +7925,7 @@ function renderStationModal(stationId) {
           <div class="card-media">
             <img src="${ASSET_FILES[pf.sprite]}" alt="${pf.name}">
             ${renderWoodBadgeHtml('platte', 'media-wood-badge')}
+            ${(!lvlLocked && !hasPlan) ? '<div class="plan-lock-overlay" title="Plan fehlt">📐🔒</div>' : ''}
           </div>
           <div>
             <div class="card-top">
@@ -6737,6 +7935,15 @@ function renderStationModal(stationId) {
             <p class="card-desc">${pf.desc}</p>
           </div>
           <div class="req-list">
+            ${planInfo ? `
+              <div class="req-row ${hasPlan ? 'ok' : 'missing'}">
+                <span class="req-supply-wrap">
+                  <img src="assets/ware_plan.png" class="req-supply-icon" alt="">
+                  <span>📐 ${planInfo.name}</span>
+                </span>
+                <span>${havePlan} / 1</span>
+              </div>
+            ` : ''}
             <div class="req-row ${cncAvail >= pf.cncPartsCost ? 'ok' : 'missing'}">
               <span>CNC-Teile</span>
               <span>${cncAvail} / ${pf.cncPartsCost}</span>
@@ -6748,6 +7955,21 @@ function renderStationModal(stationId) {
             </div>
           </div>
         `;
+
+        if (!lvlLocked && !hasPlan) {
+          const planWarn = document.createElement('div');
+          planWarn.className = 'plan-missing-notice';
+          planWarn.innerHTML = `<span>📐 Plan fehlt – am Zeichnungsbrett zeichnen</span>`;
+          const goDraft = document.createElement('button');
+          goDraft.type = 'button';
+          goDraft.className = 'small-skip-btn';
+          goDraft.textContent = isDraftingUnlocked() ? 'Zeichnungsbrett →' : 'Im Shop kaufen →';
+          goDraft.onclick = () => isDraftingUnlocked()
+            ? openStationModal('drafting')
+            : openNamedModal('shop', { scrollToId: 'shop-section-machines' });
+          planWarn.appendChild(goDraft);
+          card.appendChild(planWarn);
+        }
 
         if (!lvlLocked && !hasSupplies) {
           const missNames = missingSup.map(m => m.name).join(', ');
@@ -6771,9 +7993,11 @@ function renderStationModal(stationId) {
           ? `Gesperrt (Stufe ${pf.reqLevel})`
           : job
             ? 'Werkstatt belegt…'
-            : !hasSupplies
-              ? `${missingSup[0].name} fehlt – im Shop bestellen`
-              : `${pf.name} zusammenbauen`;
+            : !hasPlan
+              ? '📐 Plan fehlt – am Zeichnungsbrett zeichnen'
+              : !hasSupplies
+                ? `${missingSup[0].name} fehlt – im Shop bestellen`
+                : `${pf.name} zusammenbauen`;
         buildBtn.onclick = () => startStationJob('workbench', { mode: 'panelFurniture', furnitureId: pf.id });
         card.appendChild(buildBtn);
         pGrid.appendChild(card);
@@ -6891,16 +8115,26 @@ function renderStationModal(stationId) {
     const grid = document.createElement('div');
     grid.className = 'card-grid';
 
+    if (!openModal.use3dHandlesByFurn) openModal.use3dHandlesByFurn = {};
+    const print3dStock = getItemCount('print3d');
+
     for (const f of FURNITURE) {
       const locked = state.level < f.reqLevel;
+      const reqPlanId = getRequiredPlanId(f.id);
+      const planInfo = reqPlanId ? PLAN_TYPES_BY_ID[reqPlanId] : null;
+      const havePlan = reqPlanId ? getPlanCount(reqPlanId) : 1;
+      const hasPlan = !reqPlanId || havePlan >= 1;
       const hasWood = availWoods.length > 0 && selCount >= f.planedCost;
       const missingSup = getMissingSupplies(f.supplies);
       const hasSupplies = missingSup.length === 0;
-      const canAfford = hasWood && hasSupplies;
+      const canAfford = hasWood && hasSupplies && hasPlan;
       const buildTime = getDuration('workbench', f.baseTime, selWood, workerFactorPreview);
       const stockWood = getItemCount(f.id, selWood);
       const furnImg = ASSET_FILES[f.sprite];
       const furnTitle = formatWoodItemName(f.id, selWood, false);
+      const canUse3dHandles = HANDLES_3D_ELIGIBLE.has(f.id) && print3dStock >= 1;
+      if (!canUse3dHandles) openModal.use3dHandlesByFurn[f.id] = false;
+      const use3dActive = Boolean(canUse3dHandles && openModal.use3dHandlesByFurn[f.id]);
 
       const card = document.createElement('div');
       card.className = `game-card ${locked ? 'locked' : (canAfford && !job ? 'ready' : '')}`;
@@ -6908,6 +8142,7 @@ function renderStationModal(stationId) {
         <div class="card-media">
           <img src="${furnImg}" alt="${furnTitle}">
           ${renderWoodBadgeHtml(selWood, 'media-wood-badge')}
+          ${(!locked && !hasPlan) ? '<div class="plan-lock-overlay" title="Plan fehlt">📐🔒</div>' : ''}
         </div>
         <div>
           <div class="card-top">
@@ -6917,6 +8152,15 @@ function renderStationModal(stationId) {
           <p class="card-desc">${f.desc}</p>
         </div>
         <div class="req-list">
+          ${planInfo ? `
+            <div class="req-row ${hasPlan ? 'ok' : 'missing'}">
+              <span class="req-supply-wrap">
+                <img src="assets/ware_plan.png" class="req-supply-icon" alt="">
+                <span>📐 ${planInfo.name}</span>
+              </span>
+              <span>${havePlan} / 1</span>
+            </div>
+          ` : ''}
           <div class="req-row ${hasWood ? 'ok' : 'missing'}">
             <span>${selWoodInfo.name} gehobelt</span>
             <span>${availWoods.length > 0 ? selCount : 0} / ${f.planedCost}</span>
@@ -6928,6 +8172,21 @@ function renderStationModal(stationId) {
           </div>
         </div>
       `;
+
+      if (!locked && !hasPlan) {
+        const planWarn = document.createElement('div');
+        planWarn.className = 'plan-missing-notice';
+        planWarn.innerHTML = `<span>📐 Plan fehlt – am Zeichnungsbrett zeichnen</span>`;
+        const goDraft = document.createElement('button');
+        goDraft.type = 'button';
+        goDraft.className = 'small-skip-btn';
+        goDraft.textContent = isDraftingUnlocked() ? 'Zeichnungsbrett →' : 'Im Shop kaufen →';
+        goDraft.onclick = () => isDraftingUnlocked()
+          ? openStationModal('drafting')
+          : openNamedModal('shop', { scrollToId: 'shop-section-machines' });
+        planWarn.appendChild(goDraft);
+        card.appendChild(planWarn);
+      }
 
       if (!locked && !hasSupplies) {
         const missNames = missingSup.map(m => m.name).join(', ');
@@ -6943,6 +8202,26 @@ function renderStationModal(stationId) {
         card.appendChild(warnBox);
       }
 
+      // Optional: +1 Satz 3D-Griffe (+15 % Ertrag) für Schrank & Küche (nur wenn 3D-Ware vorhanden)
+      if (!locked && canUse3dHandles) {
+        const bonusBtn = document.createElement('button');
+        bonusBtn.type = 'button';
+        bonusBtn.className = `bonus-3d-toggle ${use3dActive ? 'active' : ''}`;
+        bonusBtn.innerHTML = `
+          <span class="bonus-3d-toggle-left">
+            <img src="assets/ware_3d.png" alt="">
+            <span>Optional: +1 Satz 3D-Griffe (+15 % Ertrag)</span>
+          </span>
+          <span class="bonus-3d-pill">${use3dActive ? '✓ AN' : 'AUS'}</span>
+        `;
+        bonusBtn.onclick = () => {
+          Sound.tap();
+          openModal.use3dHandlesByFurn[f.id] = !openModal.use3dHandlesByFurn[f.id];
+          renderModal();
+        };
+        card.appendChild(bonusBtn);
+      }
+
       const buildBtn = document.createElement('button');
       buildBtn.type = 'button';
       buildBtn.className = 'modal-btn btn-green';
@@ -6951,10 +8230,14 @@ function renderStationModal(stationId) {
         ? `Gesperrt (Stufe ${f.reqLevel})`
         : job
           ? 'Werkstatt belegt…'
-          : !hasSupplies
-            ? `${missingSup[0].name} fehlt – im Shop bestellen`
-            : `${furnTitle} bauen`;
-      buildBtn.onclick = () => startStationJob('workbench', { furnitureId: f.id, wood: selWood });
+          : !hasPlan
+            ? '📐 Plan fehlt – am Zeichnungsbrett zeichnen'
+            : !hasSupplies
+              ? `${missingSup[0].name} fehlt – im Shop bestellen`
+              : use3dActive
+                ? `🧩 ${furnTitle} mit 3D-Griffen bauen`
+                : `${furnTitle} bauen`;
+      buildBtn.onclick = () => startStationJob('workbench', { furnitureId: f.id, wood: selWood, use3dHandles: use3dActive });
       card.appendChild(buildBtn);
       grid.appendChild(card);
     }
@@ -7099,19 +8382,22 @@ function renderOrdersModal() {
     card.className = `game-card ${ready ? 'ready' : ''}`;
 
     const thumbsHtml = order.items.map((req, idx) => {
+      const is3d = isPrint3dItem(req.key);
       const isPanel = isPanelItem(req.key);
-      const woodId = isPanel ? 'platte' : (req.wood || 'fichte');
-      const shortLabel = isPanel ? 'Platte' : (WOOD_TYPES[woodId] || WOOD_TYPES.fichte).shortName;
+      const woodId = is3d ? '3d' : (isPanel ? 'platte' : (req.wood || 'fichte'));
+      const shortLabel = is3d ? '3D' : (isPanel ? 'Platte' : (WOOD_TYPES[woodId] || WOOD_TYPES.fichte).shortName);
       const imgPath = getItemImagePath(req.key, woodId);
       const name = formatWoodItemName(req.key, woodId, req.qty > 1);
       const baseItemName = req.qty > 1 ? (ITEM_PLURAL[req.key] || req.key) : (ITEM_LABELS[req.key] || req.key);
       const detail = evalRes.itemDetails[idx];
       const hasLacq = detail && detail.usedLacq > 0;
+      const reqPlanId = getRequiredPlanId(req.key);
       return `
         <div class="order-thumb-item">
-          <div class="order-thumb-badge ${hasLacq ? 'lacquer-shimmer' : ''}" style="${hasLacq ? 'border-radius:10px;border:2px solid #d99b18;padding:3px;' : ''}" title="${req.qty}× ${name}${hasLacq ? ' (✨ lackiert)' : ''}">
+          <div class="order-thumb-badge ${hasLacq ? 'lacquer-shimmer' : ''}" style="${hasLacq ? 'border-radius:10px;border:2px solid #d99b18;padding:3px;' : ''}" title="${req.qty}× ${name}${hasLacq ? ' (✨ lackiert)' : ''}${reqPlanId ? ' (📐 Plan nötig)' : ''}">
             <img src="${imgPath}" alt="${name}">
             <span class="order-wood-tag wood-${woodId}">${shortLabel}</span>
+            ${reqPlanId ? `<span class="order-plan-tag" title="Plan benötigt: ${PLAN_TYPES_BY_ID[reqPlanId].name}">📐</span>` : ''}
             ${hasLacq ? '<span class="lacquer-star-tag" title="Lackiert-Bonus aktiv!">✨</span>' : ''}
             <span class="order-thumb-qty">${req.qty}×</span>
           </div>
@@ -7121,14 +8407,17 @@ function renderOrdersModal() {
     }).join('');
 
     const reqHtml = order.items.map((req, idx) => {
+      const is3d = isPrint3dItem(req.key);
       const isPanel = isPanelItem(req.key);
-      const woodId = isPanel ? 'platte' : (req.wood || 'fichte');
+      const woodId = is3d ? '3d' : (isPanel ? 'platte' : (req.wood || 'fichte'));
       const have = getItemCount(req.key, woodId);
       const ok = have >= req.qty;
       const name = formatWoodItemName(req.key, woodId, req.qty > 1);
       const imgPath = getItemImagePath(req.key, woodId);
       const detail = evalRes.itemDetails[idx];
       const lacqNote = detail && detail.usedLacq > 0 ? ` (✨${detail.usedLacq})` : '';
+      const h3dNote = detail && detail.usedHandles3d > 0 ? ` (🧩${detail.usedHandles3d})` : '';
+      const reqPlanId = getRequiredPlanId(req.key);
       return `
         <div class="req-row ${ok ? 'ok' : 'missing'}">
           <span class="req-item-wrap">
@@ -7136,20 +8425,37 @@ function renderOrdersModal() {
               <img src="${imgPath}" class="req-thumb ${detail && detail.usedLacq > 0 ? 'lacquer-shimmer' : ''}" alt="">
               <i class="req-wood-dot wood-${woodId}" aria-hidden="true"></i>
             </span>
-            <span>${req.qty}× ${name}${lacqNote}</span>
+            <span>${req.qty}× ${name}${lacqNote}${h3dNote}${reqPlanId ? ' 📐' : ''}</span>
           </span>
           <span>${have}/${req.qty} ${ok ? '✓' : ''}</span>
         </div>
       `;
     }).join('');
 
+    // Plan-Hinweis-Leiste, falls ein Möbel im Auftrag einen Bauplan braucht
+    const neededPlans = [];
+    for (const req of order.items) {
+      const pId = getRequiredPlanId(req.key);
+      if (pId && !neededPlans.includes(pId)) neededPlans.push(pId);
+    }
+    let planStripHtml = '';
+    if (neededPlans.length > 0 && !ready) {
+      const allPlansOk = neededPlans.every(pId => getPlanCount(pId) > 0);
+      const planLabels = neededPlans.map(pId => `${PLAN_TYPES_BY_ID[pId].name} (${getPlanCount(pId)})`).join(', ');
+      planStripHtml = `
+        <div class="order-plan-strip ${allPlansOk ? 'has-plan' : ''}">
+          <span>📐 Plan nötig: ${planLabels}</span>
+        </div>
+      `;
+    }
+
     let lacquerStripHtml = '';
     if (evalRes.hasMassivFurniture) {
-      if (evalRes.bonusMoney > 0) {
+      if (evalRes.lacquerBonusMoney > 0) {
         lacquerStripHtml = `
           <div class="lacquer-bonus-strip active">
             <span>✨ Lackiert-Bonus aktiv!</span>
-            <span>+${evalRes.bonusMoney} CHF · +${evalRes.bonusXp} XP</span>
+            <span>+${evalRes.lacquerBonusMoney} CHF · +${evalRes.bonusXp} XP</span>
           </div>
         `;
       } else {
@@ -7161,25 +8467,65 @@ function renderOrdersModal() {
       }
     }
 
+    let handles3dStripHtml = '';
+    if (evalRes.hasHandles3dEligible && (evalRes.handles3dBonusMoney > 0 || isPrinter3dUnlocked())) {
+      if (evalRes.handles3dBonusMoney > 0) {
+        handles3dStripHtml = `
+          <div class="bonus-3d-strip active">
+            <span>🧩 3D-Griffe-Bonus aktiv!</span>
+            <span>+${evalRes.handles3dBonusMoney} CHF</span>
+          </div>
+        `;
+      } else {
+        handles3dStripHtml = `
+          <div class="bonus-3d-strip">
+            <span>🧩 Optional: +15 % CHF mit 3D-Griffen (nicht nötig)</span>
+          </div>
+        `;
+      }
+    }
+
+    const orderTitlePillHtml = order.title
+      ? `<span class="order-type-pill ${order.kind === 'laser' ? 'is-laser' : (order.kind === 'printer3d' ? 'is-3d' : '')}">${order.kind === 'laser' ? '🔴' : (order.kind === 'printer3d' ? '🧩' : '✨')} ${escapeHtml(order.title)}</span>`
+      : '';
+
     card.innerHTML = `
       <div>
         <div class="card-top">
           <div>
             <h3 class="card-title">${cust.name}</h3>
             <p class="card-desc">${cust.title}</p>
+            ${orderTitlePillHtml}
           </div>
-          <span class="card-badge ${ready ? 'done' : ''}">${ready ? 'Bereit!' : 'Offen'}</span>
+          <span class="card-badge ${ready ? 'done' : ''}">${ready ? 'Bereit!' : (neededPlans.length > 0 ? '📐 Offen' : 'Offen')}</span>
         </div>
       </div>
       <div class="order-thumbs">${thumbsHtml}</div>
       <div class="req-list">${reqHtml}</div>
+      ${planStripHtml}
       ${lacquerStripHtml}
+      ${handles3dStripHtml}
       ${showMissingAlert ? `<div class="order-missing-alert"><strong>Noch nicht komplett:</strong>${openModal.missingText}</div>` : ''}
       <div class="reward-strip">
         <span>💰 ${evalRes.totalMoney} CHF${evalRes.bonusMoney > 0 ? ' ✨' : ''}</span>
         <span>⭐ +${evalRes.totalXp} XP</span>
       </div>
     `;
+
+    // Praktischer Sprung zum Zeichnungsbrett, wenn ein Plan fehlt
+    if (neededPlans.length > 0 && !ready && neededPlans.some(pId => getPlanCount(pId) < 1)) {
+      const pStrip = card.querySelector('.order-plan-strip');
+      if (pStrip) {
+        const draftShortcut = document.createElement('button');
+        draftShortcut.type = 'button';
+        draftShortcut.className = 'lacquer-hint-btn';
+        draftShortcut.textContent = isDraftingUnlocked() ? '📐 Zeichnen →' : '📐 Shop →';
+        draftShortcut.onclick = () => isDraftingUnlocked()
+          ? openStationModal('drafting')
+          : openNamedModal('shop', { scrollToId: 'shop-section-machines' });
+        pStrip.appendChild(draftShortcut);
+      }
+    }
 
     // Praktischer Sprung zur Lackieranlage, wenn ein unlackiertes Massivholzmöbel bereit liegt
     if (evalRes.hasMassivFurniture && evalRes.unlacqueredMassivAvailable && isStationBuilt('paintBooth')) {
@@ -7327,7 +8673,8 @@ function renderShopModal() {
     const s = SUPPLIES[sId];
     const stock = getSupplyCount(sId);
     const inTransit = getIncomingCountFor('supply', sId);
-    const isLow = stock < SUPPLY_LOW_THRESHOLD;
+    const lowThresh = s.lowThreshold != null ? s.lowThreshold : SUPPLY_LOW_THRESHOLD;
+    const isLow = s.forPrinter3d ? (isPrinter3dUnlocked() && stock < lowThresh) : (stock < lowThresh);
     const canBuy = state.money >= s.price;
 
     const card = document.createElement('div');
@@ -7335,6 +8682,7 @@ function renderShopModal() {
     card.innerHTML = `
       <div class="card-media">
         <img src="${ASSET_FILES[s.sprite]}" alt="${s.name}">
+        ${s.forPrinter3d ? renderWoodBadgeHtml('3d', 'media-wood-badge') : ''}
       </div>
       <div>
         <div class="card-top">
@@ -7347,7 +8695,7 @@ function renderShopModal() {
       </div>
       <div class="req-list">
         <div class="req-row ok">
-          <span>Paket-Inhalt</span>
+          <span>${s.forPrinter3d ? '1 Rolle' : 'Paket-Inhalt'}</span>
           <span>+${s.packQty} ${s.unit}</span>
         </div>
         <div class="req-row">
@@ -7361,7 +8709,9 @@ function renderShopModal() {
     buyMatBtn.type = 'button';
     buyMatBtn.className = 'modal-btn btn-amber';
     buyMatBtn.disabled = !canBuy;
-    buyMatBtn.textContent = `${s.packQty} ${s.shortUnit} ${s.name} bestellen (${s.price} CHF)`;
+    buyMatBtn.textContent = s.forPrinter3d
+      ? `1 Rolle Filament (10 Einh.) bestellen (${s.price} CHF)`
+      : `${s.packQty} ${s.shortUnit} ${s.name} bestellen (${s.price} CHF)`;
     buyMatBtn.onclick = () => buySupply(sId, 1);
     card.appendChild(buyMatBtn);
     matGrid.appendChild(card);
@@ -7622,14 +8972,15 @@ function renderShopModal() {
     hireOpenBtn.textContent = `Mehr Plätze ab Werkstatt St.${nextWs.level} (${nextWs.name})`;
   } else {
     hireOpenBtn.disabled = true;
-    hireOpenBtn.textContent = 'Team komplett (5 / 5 Mitarbeitende) ✓';
+    hireOpenBtn.textContent = `Team komplett (${state.team.length} / ${curWs.maxWorkers} Mitarbeitende) ✓`;
   }
   elModalBody.appendChild(hireOpenBtn);
 
   // ------------------------------------------------------------------------
-  // 3. KATEGORIE «MASCHINEN»
+  // 4. KATEGORIE «MASCHINEN» (INKL. ZEICHNUNGSBRETT/CAD, LASER & 3D-DRUCKER)
   // ------------------------------------------------------------------------
   const machSectionTitle = document.createElement('div');
+  machSectionTitle.id = 'shop-section-machines';
   machSectionTitle.className = 'shop-section-header';
   machSectionTitle.innerHTML = `<h3 class="shop-section-title">Maschinen</h3>`;
   elModalBody.appendChild(machSectionTitle);
@@ -7637,15 +8988,35 @@ function renderShopModal() {
   const grid = document.createElement('div');
   grid.className = 'card-grid';
 
-  for (const id of ['saw', 'drying', 'planer', 'workbench']) {
+  for (const id of ['saw', 'drying', 'planer', 'workbench', 'drafting', 'laser', 'printer3d']) {
     const m = MACHINES[id];
-    const curLvl = state.machines[id];
-    const curInfo = m.levels[curLvl - 1];
+    const curLvl = state.machines[id] != null ? state.machines[id] : (m.startsUnbuilt ? 0 : 1);
+    const curInfo = curLvl >= 1 ? m.levels[curLvl - 1] : null;
     const nextInfo = m.levels[curLvl] || null;
-    const locked = nextInfo && state.level < nextInfo.reqLevel;
-    const canBuy = nextInfo && !locked && state.money >= nextInfo.cost;
+    const reqWs = nextInfo ? (nextInfo.reqWorkshop || 1) : 1;
+    const reqLvl = nextInfo ? (nextInfo.reqLevel || 1) : 1;
+    const wsLockedM = Boolean(nextInfo && state.workshopLevel < reqWs);
+    const lvlLockedM = Boolean(nextInfo && !wsLockedM && state.level < reqLvl);
+    const locked = wsLockedM || lvlLockedM;
+    const canBuy = Boolean(nextInfo && !locked && state.money >= nextInfo.cost);
     const previewSprite = nextInfo ? nextInfo.sprite : curInfo.sprite;
     const previewImg = ASSET_FILES[previewSprite];
+
+    const badgeText = !nextInfo
+      ? (m.levels.length === 1 ? 'Gebaut ✓' : 'Max. Stufe ✓')
+      : wsLockedM
+        ? `ab Werkst. St.${reqWs}`
+        : lvlLockedM
+          ? `ab Stufe ${reqLvl}`
+          : curLvl === 0
+            ? `${nextInfo.cost} CHF`
+            : `Stufe ${nextInfo.level}`;
+
+    const subtitleText = curInfo
+      ? (m.levels.length > 1
+        ? `Aktuell: St.${curLvl} ${curInfo.name} (×${curInfo.factor})`
+        : `Aktiv in deiner Werkstatt ✓`)
+      : `Noch nicht gebaut · ab Werkstatt-Stufe ${reqWs}`;
 
     const card = document.createElement('div');
     card.className = `game-card ${locked ? 'locked' : (canBuy ? 'ready' : '')}`;
@@ -7653,42 +9024,57 @@ function renderShopModal() {
     card.innerHTML = `
       <div class="card-media">
         <img src="${previewImg}" alt="${nextInfo ? nextInfo.name : curInfo.name}">
+        ${locked ? '<div class="wood-lock-overlay" aria-hidden="true">🔒</div>' : ''}
       </div>
       <div>
         <div class="card-top">
           <div>
-            <h3 class="card-title">${m.title}</h3>
-            <p class="card-desc">Aktuell: St.${curLvl} ${curInfo.name} (×${curInfo.factor})</p>
+            <h3 class="card-title">${curLvl === 0 && nextInfo ? nextInfo.name : m.title}</h3>
+            <p class="card-desc">${subtitleText}</p>
           </div>
           <span class="card-badge ${!nextInfo ? 'done' : (locked ? 'lock' : '')}">
-            ${!nextInfo ? 'Max. Stufe ✓' : (locked ? 'Stufe ' + nextInfo.reqLevel : 'Stufe ' + nextInfo.level)}
+            ${badgeText}
           </span>
         </div>
       </div>
       ${nextInfo ? `
         <div class="req-list">
-          <div class="req-row ok">
-            <span>Neu: ${nextInfo.name}</span>
-            <span>×${nextInfo.factor}</span>
-          </div>
-          <div class="req-row">
-            <span>Vorteil</span>
-            <span>${Math.round(curInfo.factor / nextInfo.factor * 10) / 10}× schneller</span>
-          </div>
+          ${curInfo ? `
+            <div class="req-row ok">
+              <span>Neu: ${nextInfo.name}</span>
+              <span>×${nextInfo.factor}</span>
+            </div>
+            <div class="req-row">
+              <span>Vorteil</span>
+              <span>${Math.round(curInfo.factor / nextInfo.factor * 10) / 10}× schneller</span>
+            </div>
+          ` : `
+            <div class="req-row ${!wsLockedM ? 'ok' : 'missing'}">
+              <span>Voraussetzung</span>
+              <span>ab Werkstatt-Stufe ${reqWs}</span>
+            </div>
+            <div class="req-row">
+              <span>Preis</span>
+              <span>${nextInfo.cost} CHF</span>
+            </div>
+          `}
         </div>
         <p class="card-desc">${nextInfo.desc}</p>
-      ` : `<p class="card-desc">Deine ${m.title} ist voll ausgebaut!</p>`}
+      ` : `<p class="card-desc">${curInfo.desc}</p>`}
     `;
 
     const buyBtn = document.createElement('button');
     buyBtn.type = 'button';
-    buyBtn.className = 'modal-btn btn-blue';
+    buyBtn.className = curLvl === 0 ? 'modal-btn btn-green' : 'modal-btn btn-blue';
     if (!nextInfo) {
       buyBtn.disabled = true;
-      buyBtn.textContent = 'Voll ausgebaut ✓';
-    } else if (locked) {
+      buyBtn.textContent = m.levels.length === 1 ? 'Bereits gebaut ✓' : 'Voll ausgebaut ✓';
+    } else if (wsLockedM) {
       buyBtn.disabled = true;
-      buyBtn.textContent = `Frei ab Stufe ${nextInfo.reqLevel}`;
+      buyBtn.textContent = `🔒 ab Werkstatt-Stufe ${reqWs}`;
+    } else if (lvlLockedM) {
+      buyBtn.disabled = true;
+      buyBtn.textContent = `Frei ab Stufe ${reqLvl}`;
     } else {
       buyBtn.disabled = !canBuy;
       buyBtn.textContent = `${nextInfo.name} kaufen (${nextInfo.cost} CHF)`;
@@ -7973,7 +9359,8 @@ function renderFurnitureStockModal() {
     stockList.className = 'stock-sell-list';
 
     for (const item of massivStockRows) {
-      const price = getDirectSalePrice(item.key, item.wood, item.lacquered);
+      const h3dCnt = HANDLES_3D_ELIGIBLE.has(item.key) ? getHandles3dCount(item.key, item.wood) : 0;
+      const price = getDirectSalePrice(item.key, item.wood, item.lacquered, h3dCnt > 0);
       const row = document.createElement('div');
       row.className = `stock-sell-row ${item.noOrder ? 'no-order' : ''}`;
       row.innerHTML = `
@@ -7986,6 +9373,7 @@ function renderFurnitureStockModal() {
             <div class="stock-sell-title">
               <strong>${item.qty}× ${item.title}</strong>
               ${item.lacquered ? '<span class="lacquer-badge">✨ lackiert</span>' : ''}
+              ${h3dCnt > 0 ? `<span class="handles3d-badge">🧩 ${h3dCnt}× 3D-Griffe</span>` : ''}
               ${item.noOrder ? '<span class="no-order-chip">ohne Auftrag</span>' : ''}
             </div>
             <div class="stock-sell-sub">${renderWoodBadgeHtml(item.wood)} · Direktverkauf (60 %)</div>
@@ -8063,6 +9451,167 @@ function renderFurnitureStockModal() {
     }
     elModalBody.appendChild(pfList);
   }
+
+  // ------------------------------------------------------------------------
+  // 2b. GRAVIERTE PRODUKTE & 3D-DRUCKWAREN (v0.11 – MIT DIREKTVERKAUF 60 %)
+  // ------------------------------------------------------------------------
+  const engravedTotalStock = getItemCount('engraved');
+  const print3dTotalStock = getItemCount('print3d');
+  if (isLaserUnlocked() || isPrinter3dUnlocked() || engravedTotalStock > 0 || print3dTotalStock > 0) {
+    const specHeader = document.createElement('div');
+    specHeader.className = 'shop-section-header';
+    specHeader.innerHTML = `
+      <h3 class="shop-section-title">Gravierte Produkte &amp; 3D-Druckwaren</h3>
+      <span class="card-badge">${engravedTotalStock + print3dTotalStock} Stück</span>
+    `;
+    elModalBody.appendChild(specHeader);
+
+    const specRows = [];
+    for (const wId of WOOD_IDS) {
+      const q = getItemCount('engraved', wId);
+      if (q > 0) {
+        const orderedQty = orderedMap.get(`engraved::${wId}`) || 0;
+        specRows.push({
+          key: 'engraved',
+          wood: wId,
+          qty: q,
+          title: formatWoodItemName('engraved', wId, false),
+          imgPath: ASSET_FILES.ware_graviert,
+          noOrder: q > orderedQty
+        });
+      }
+    }
+    if (print3dTotalStock > 0) {
+      const ordered3d = orderedMap.get('print3d::3d') || 0;
+      specRows.push({
+        key: 'print3d',
+        wood: '3d',
+        qty: print3dTotalStock,
+        title: '3D-Druckwaren (Griffe, Figuren, Haken)',
+        imgPath: ASSET_FILES.ware_3d,
+        noOrder: print3dTotalStock > ordered3d
+      });
+    }
+
+    if (specRows.length > 0) {
+      const specList = document.createElement('div');
+      specList.className = 'stock-sell-list';
+      for (const item of specRows) {
+        const price = getDirectSalePrice(item.key, item.wood, false);
+        const row = document.createElement('div');
+        row.className = `stock-sell-row ${item.noOrder ? 'no-order' : ''}`;
+        row.innerHTML = `
+          <div class="stock-sell-main">
+            <span class="req-thumb-wrap">
+              <img src="${item.imgPath}" class="req-thumb" alt="${item.title}">
+              <i class="req-wood-dot wood-${item.wood}" aria-hidden="true"></i>
+            </span>
+            <div class="stock-sell-info">
+              <div class="stock-sell-title">
+                <strong>${item.qty}× ${item.title}</strong>
+                ${item.noOrder ? '<span class="no-order-chip">ohne Auftrag</span>' : ''}
+              </div>
+              <div class="stock-sell-sub">${renderWoodBadgeHtml(item.wood)} · Direktverkauf (60 %)</div>
+            </div>
+          </div>
+        `;
+        const sellBtn = document.createElement('button');
+        sellBtn.type = 'button';
+        sellBtn.className = 'stock-sell-btn';
+        sellBtn.textContent = `💰 Verkaufen (+${price} CHF)`;
+        sellBtn.addEventListener('click', () => sellStockItem(item.key, item.wood, false));
+        row.appendChild(sellBtn);
+        specList.appendChild(row);
+      }
+      elModalBody.appendChild(specList);
+    } else {
+      const emptySpec = document.createElement('div');
+      emptySpec.className = 'bauplatz-notice';
+      emptySpec.innerHTML = '<span>🔴</span><span>Noch keine gravierten Produkte oder 3D-Druckwaren auf Lager.</span>';
+      elModalBody.appendChild(emptySpec);
+    }
+  }
+
+  // ------------------------------------------------------------------------
+  // 2c. BAUPLÄNE (ZEICHNUNGSBRETT / COMPUTER CAD)
+  // ------------------------------------------------------------------------
+  if (isDraftingUnlocked() || getTotalPlansCount() > 0 || state.level >= 2) {
+    const planHeader = document.createElement('div');
+    planHeader.className = 'shop-section-header';
+    planHeader.innerHTML = `
+      <h3 class="shop-section-title">Baupläne (Zeichnungsbrett / CAD)</h3>
+      <span class="wood-badge wood-badge-plan">📐 ${getTotalPlansCount()} Stück</span>
+    `;
+    elModalBody.appendChild(planHeader);
+
+    const planList = document.createElement('div');
+    planList.className = 'stock-sell-list';
+    for (const p of PLAN_TYPES) {
+      const q = getPlanCount(p.id);
+      const price = getDirectSalePrice(`plan_${p.id}`, 'plan', false);
+      const row = document.createElement('div');
+      row.className = `stock-sell-row ${q > 0 ? '' : 'empty-stock'}`;
+      row.innerHTML = `
+        <div class="stock-sell-main">
+          <span class="req-thumb-wrap">
+            <img src="assets/ware_plan.png" class="req-thumb" alt="${p.name}">
+            <i class="req-wood-dot wood-plan" aria-hidden="true"></i>
+          </span>
+          <div class="stock-sell-info">
+            <div class="stock-sell-title">
+              <strong>${q}× ${p.name}</strong>
+              ${state.workshopLevel < p.reqWorkshop ? `<span class="card-badge lock">ab Werkst. St.${p.reqWorkshop}</span>` : ''}
+            </div>
+            <div class="stock-sell-sub">${p.desc}</div>
+          </div>
+        </div>
+      `;
+      if (q > 0) {
+        const sellBtn = document.createElement('button');
+        sellBtn.type = 'button';
+        sellBtn.className = 'stock-sell-btn';
+        sellBtn.textContent = `💰 Verkaufen (+${price} CHF)`;
+        sellBtn.addEventListener('click', () => sellStockItem(`plan_${p.id}`, 'plan', false));
+        row.appendChild(sellBtn);
+      } else {
+        const zeroBadge = document.createElement('span');
+        zeroBadge.className = 'card-badge lock';
+        zeroBadge.textContent = '0 im Lager';
+        row.appendChild(zeroBadge);
+      }
+      planList.appendChild(row);
+    }
+    elModalBody.appendChild(planList);
+  }
+
+  // ------------------------------------------------------------------------
+  // 2d. KLEINMATERIAL & FILAMENT
+  // ------------------------------------------------------------------------
+  const supHeader = document.createElement('div');
+  supHeader.className = 'shop-section-header';
+  supHeader.innerHTML = `<h3 class="shop-section-title">Kleinmaterial &amp; Filament</h3>`;
+  elModalBody.appendChild(supHeader);
+
+  const supList = document.createElement('div');
+  supList.className = 'req-list';
+  for (const sId of SUPPLY_IDS) {
+    const s = SUPPLIES[sId];
+    if (s.forPrinter3d && !isPrinter3dUnlocked() && getSupplyCount(sId) === 0 && state.workshopLevel < 2) continue;
+    const cnt = getSupplyCount(sId);
+    const thresh = s.lowThreshold != null ? s.lowThreshold : SUPPLY_LOW_THRESHOLD;
+    const isLow = s.forPrinter3d ? (isPrinter3dUnlocked() && cnt < thresh) : (cnt < thresh);
+    const row = document.createElement('div');
+    row.className = `req-row ${isLow ? 'missing' : 'ok'}`;
+    row.innerHTML = `
+      <span class="req-item-wrap">
+        <img src="${ASSET_FILES[s.sprite]}" class="req-thumb" alt="${s.name}">
+        <span>${s.name}</span>
+      </span>
+      <span>${cnt} ${s.shortUnit}</span>
+    `;
+    supList.appendChild(row);
+  }
+  elModalBody.appendChild(supList);
 
   // ------------------------------------------------------------------------
   // 3. HOLZ, BRETTER & PLATTENMATERIAL (JEDE VORRÄTIGE WARE VERKAUFBAR)
@@ -8175,6 +9724,15 @@ function renderFurnitureStockModal() {
 
   const btnRow = document.createElement('div');
   btnRow.className = 'modal-btn-row';
+
+  if (isDraftingUnlocked()) {
+    const draftBtn = document.createElement('button');
+    draftBtn.type = 'button';
+    draftBtn.className = 'modal-btn btn-blue';
+    draftBtn.textContent = '📐 Zum Zeichnungsbrett';
+    draftBtn.onclick = () => openStationModal('drafting');
+    btnRow.appendChild(draftBtn);
+  }
 
   if (isStationBuilt('paintBooth')) {
     const paintBtn = document.createElement('button');
@@ -8335,9 +9893,9 @@ function renderHelpModal() {
   const steps = document.createElement('div');
   steps.className = 'help-steps';
   steps.innerHTML = `
-    <div class="help-step"><strong>1. Vorausplanen &amp; Lieferzeiten</strong>Stämme, Platten &amp; Kleinmaterial (Leim, Schrauben, Dübel) brauchen Lieferzeit («Unterwegs») – der Lastwagen fährt über die vordere Spur ans Holzlager.</div>
-    <div class="help-step"><strong>2. Massivholz, Platten &amp; Direktverkauf</strong>Sägen → Trocknen → Hobeln → Möbel bauen. Ware ohne Auftrag kannst du im Lager (oben rechts auf «Möbel») direkt für 60 % verkaufen!</div>
-    <div class="help-step"><strong>3. Auslieferung mit Lieferwagen</strong>Beim Abgeben fährt ein freier Jungschreiner (⭐) oder Erfahrener (👑, ×0.75) über die hintere Spur raus – Lehrlinge (🎓) dürfen nicht liefern!</div>
+    <div class="help-step"><strong>1. Vorausplanen &amp; Lieferzeiten</strong>Stämme, Platten &amp; Material (Leim, Schrauben, Dübel, Filament) brauchen Lieferzeit («Unterwegs») – der Lastwagen fährt über die vordere Spur ans Holzlager.</div>
+    <div class="help-step"><strong>2. Massivholz, Pläne &amp; Direktverkauf</strong>Sägen → Trocknen → Hobeln → Möbel bauen. Grössere Möbel (Bank, Tisch, Schrank, Küche, Korpus) brauchen zuerst einen Bauplan vom Zeichnungsbrett / Computer (CAD)! Ware ohne Auftrag kannst du im Lager direkt für 60 % verkaufen.</div>
+    <div class="help-step"><strong>3. Lasergravur, 3D-Drucker &amp; Auslieferung</strong>Ab Werkstatt-Stufe 2 gravierst du Schilder am Laser und druckst 3D-Teile aus Filament (beide arbeiten nach 3 s Start selbstständig!). Jungschreiner (⭐) &amp; Erfahrene (👑, ×0.75) liefern Aufträge aus – Lehrlinge (🎓) dürfen nicht liefern!</div>
     <div class="help-step"><strong>4. Team, Speichern, Audio &amp; Kamera</strong>Gib deinen Mitarbeitenden eigene Namen (im Shop per ✏️). Über «☰» oben rechts kannst du speichern oder ins Hauptmenü zu anderen Spielständen wechseln. Mit 1 Finger verschieben, mit 2 Fingern zoomen!</div>
   `;
   elModalBody.appendChild(steps);
@@ -8354,6 +9912,9 @@ function renderHelpModal() {
       <span class="stat-chip">Direktverkäufe: ${state.stats.directSales || 0}</span>
       <span class="stat-chip">Gebaute Möbel: ${state.stats.furnitureBuilt}</span>
       <span class="stat-chip">Lackiert: ✨ ${state.stats.furnitureLacquered || 0}</span>
+      <span class="stat-chip">Pläne: 📐 ${state.stats.plansDrawn || 0}</span>
+      <span class="stat-chip">Graviert: 🔴 ${state.stats.engravedMade || 0}</span>
+      <span class="stat-chip">3D-Druck: 🧩 ${state.stats.prints3dMade || 0}</span>
       <span class="stat-chip">Zeitfaktor: ×${TIME_SCALE} (Tempo ×${SPEED})</span>
     </div>
   `;
@@ -8715,6 +10276,12 @@ function enterGameSession() {
   resizeCanvas();
   resetCameraView(false);
   updateHud();
+  if (state && state.migrations && state.migrations.pendingV11Toast) {
+    state.migrations.pendingV11Toast = false;
+    setTimeout(() => {
+      showToast('📐 Neu: Zeichnungsbrett im Shop! Du hast 2 Gratis-Pläne «Tisch» erhalten.', 'good');
+    }, 350);
+  }
   lastFrame = performance.now();
   autoSaveAccum = 0;
 }
@@ -9130,6 +10697,21 @@ document.querySelectorAll('.inv-slot[data-item]').forEach(slot => {
     }
     if (item === 'cncParts') {
       openStationModal('workbench', 'panels');
+      return;
+    }
+    if (item === 'plans') {
+      if (isDraftingUnlocked()) openStationModal('drafting');
+      else openNamedModal('furniture');
+      return;
+    }
+    if (item === 'engraved') {
+      if (isLaserUnlocked()) openStationModal('laser');
+      else openNamedModal('furniture');
+      return;
+    }
+    if (item === 'print3d') {
+      if (isPrinter3dUnlocked()) openStationModal('printer3d');
+      else openNamedModal('furniture');
       return;
     }
     const map = {
