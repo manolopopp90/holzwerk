@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Holzwerk – Schreinerspiel (v0.7 – Namen, Fahrzeuge, Verkauf ohne Auftrag)
+   Holzwerk – Schreinerspiel (v0.8 – Musik und Geräusche)
    Reines HTML5 + Canvas 2D, offline, Touch-first, isometrische Werkstatt
    ========================================================================== */
 
@@ -944,26 +944,261 @@ function getExtraMachineDrawList() {
 }
 
 // ==========================================================================
-// PROZEDURALER WEB-AUDIO-SYNTHESIZER (OFFLINE, OHNE DATEIEN)
+// AUDIO-SYSTEM: HINTERGRUNDMUSIK, GERÄUSCH-DATEIEN & PROZEDURALER SYNTH
 // ==========================================================================
+const MUSIC_FILE = 'assets/musik.mp3';
+const MUSIC_STORAGE_KEY = 'holzwerk_musik_enabled_v1';
+const MUSIC_BASE_VOLUME = 0.35;
+const MUSIC_DUCK_VOLUME = 0.2;
+const MUSIC_DUCK_DURATION = 1.0;
+const MUSIC_FADE_IN_DURATION = 1.4;
+const MUSIC_FADE_OUT_DURATION = 0.65;
+
+const SFX_FILES = {
+  lieferwagen: 'assets/sfx_lieferwagen.mp3',
+  hupe: 'assets/sfx_hupe.mp3',
+  lastwagen: 'assets/sfx_lastwagen.mp3',
+  lieferung: 'assets/sfx_lieferung.mp3'
+};
+
+function readStoredMusicEnabled() {
+  try {
+    const raw = localStorage.getItem(MUSIC_STORAGE_KEY);
+    if (raw === '0' || raw === 'false') return false;
+    if (raw === '1' || raw === 'true') return true;
+  } catch (_) {}
+  return null;
+}
+
+function writeStoredMusicEnabled(enabled) {
+  try {
+    localStorage.setItem(MUSIC_STORAGE_KEY, enabled ? '1' : '0');
+  } catch (_) {}
+}
+
 const Sound = {
   ctx: null,
   enabled: true,
+  musicEnabled: true,
+  musicAudio: null,
+  musicVolume: 0,
+  musicFadingOut: false,
+  musicStarted: false,
+  musicPlayPending: false,
+  musicPausedByVisibility: false,
+  duckTimer: 0,
+  sfxPools: {},
+  audioInitialized: false,
 
-  unlock() {
-    if (!this.enabled) return;
-    if (!this.ctx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) {
-        try {
-          this.ctx = new AC();
-        } catch (_) {
-          this.ctx = null;
+  initAudio() {
+    if (this.audioInitialized) return;
+    this.audioInitialized = true;
+    try {
+      const m = new Audio(MUSIC_FILE);
+      m.loop = true;
+      m.preload = 'auto';
+      m.volume = 0;
+      this.musicAudio = m;
+    } catch (_) {
+      this.musicAudio = null;
+    }
+    for (const [key, src] of Object.entries(SFX_FILES)) {
+      try {
+        const a = new Audio(src);
+        a.preload = 'auto';
+        this.sfxPools[key] = [a];
+      } catch (_) {
+        this.sfxPools[key] = [];
+      }
+    }
+  },
+
+  unlock(skipMusicStart = false) {
+    this.initAudio();
+    if (this.enabled) {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) {
+          try {
+            this.ctx = new AC();
+          } catch (_) {
+            this.ctx = null;
+          }
+        }
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+    }
+    if (!skipMusicStart && this.musicEnabled) {
+      this.ensureMusicPlaying();
+    }
+  },
+
+  ensureMusicPlaying() {
+    this.initAudio();
+    if (!this.musicEnabled || !this.musicAudio || document.hidden) return;
+    this.musicFadingOut = false;
+    if (!this.musicAudio.paused) {
+      this.musicStarted = true;
+      return;
+    }
+    if (this.musicPlayPending) return;
+    try {
+      this.musicAudio.volume = Math.max(0, Math.min(1, this.musicVolume));
+      const p = this.musicAudio.play();
+      if (p && typeof p.then === 'function') {
+        this.musicPlayPending = true;
+        p.then(() => {
+          this.musicPlayPending = false;
+          this.musicStarted = true;
+          if (!this.musicEnabled) {
+            this.musicFadingOut = true;
+          }
+        }).catch(() => {
+          this.musicPlayPending = false;
+        });
+      } else {
+        this.musicStarted = true;
+      }
+    } catch (_) {
+      this.musicPlayPending = false;
+    }
+  },
+
+  setMusicEnabled(on) {
+    this.initAudio();
+    this.musicEnabled = Boolean(on);
+    writeStoredMusicEnabled(this.musicEnabled);
+    if (this.musicEnabled) {
+      this.musicFadingOut = false;
+      this.musicPausedByVisibility = false;
+      this.ensureMusicPlaying();
+    } else {
+      this.musicPausedByVisibility = false;
+      if (this.musicAudio && !this.musicAudio.paused) {
+        this.musicFadingOut = true;
+      } else {
+        this.musicFadingOut = false;
+        this.musicVolume = 0;
+        if (this.musicAudio) {
+          try { this.musicAudio.volume = 0; } catch (_) {}
         }
       }
     }
-    if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
+  },
+
+  stopAllSfx() {
+    this.duckTimer = 0;
+    for (const pool of Object.values(this.sfxPools)) {
+      for (const a of pool) {
+        try {
+          if (!a.paused) a.pause();
+          a.currentTime = 0;
+        } catch (_) {}
+      }
+    }
+  },
+
+  duckMusic(seconds = MUSIC_DUCK_DURATION) {
+    if (!this.musicEnabled) return;
+    this.duckTimer = Math.max(this.duckTimer, seconds);
+  },
+
+  update(dt) {
+    if (this.duckTimer > 0) {
+      this.duckTimer = Math.max(0, this.duckTimer - dt);
+    }
+    if (!this.musicAudio) return;
+
+    if (this.musicFadingOut || !this.musicEnabled) {
+      if (!this.musicAudio.paused) {
+        const step = (MUSIC_BASE_VOLUME / MUSIC_FADE_OUT_DURATION) * dt;
+        this.musicVolume = Math.max(0, this.musicVolume - step);
+        try {
+          this.musicAudio.volume = this.musicVolume;
+        } catch (_) {}
+        if (this.musicVolume <= 0.002) {
+          this.musicVolume = 0;
+          try {
+            this.musicAudio.volume = 0;
+            this.musicAudio.pause();
+          } catch (_) {}
+          this.musicFadingOut = false;
+        }
+      } else {
+        this.musicFadingOut = false;
+      }
+      return;
+    }
+
+    if (!this.musicAudio.paused) {
+      const target = this.duckTimer > 0 ? MUSIC_DUCK_VOLUME : MUSIC_BASE_VOLUME;
+      if (this.musicVolume < target) {
+        const rate = (this.musicVolume >= MUSIC_DUCK_VOLUME * 0.9)
+          ? 0.42
+          : (MUSIC_BASE_VOLUME / MUSIC_FADE_IN_DURATION);
+        this.musicVolume = Math.min(target, this.musicVolume + rate * dt);
+      } else if (this.musicVolume > target) {
+        this.musicVolume = Math.max(target, this.musicVolume - 1.35 * dt);
+      }
+      try {
+        this.musicAudio.volume = Math.max(0, Math.min(1, this.musicVolume));
+      } catch (_) {}
+    }
+  },
+
+  handleVisibilityChange() {
+    if (!this.musicAudio) return;
+    if (document.hidden) {
+      if (!this.musicAudio.paused) {
+        this.musicPausedByVisibility = true;
+        try { this.musicAudio.pause(); } catch (_) {}
+      }
+    } else if (this.musicPausedByVisibility && this.musicEnabled) {
+      this.musicPausedByVisibility = false;
+      this.musicVolume = 0;
+      this.ensureMusicPlaying();
+    }
+  },
+
+  playSfx(key, volume = 0.78, duckSeconds = MUSIC_DUCK_DURATION) {
+    if (!this.enabled) return false;
+    const src = SFX_FILES[key];
+    if (!src) return false;
+    this.initAudio();
+    if (duckSeconds > 0) {
+      this.duckMusic(duckSeconds);
+    }
+    let pool = this.sfxPools[key];
+    if (!pool) {
+      pool = [];
+      this.sfxPools[key] = pool;
+    }
+    let audio = pool.find(a => a.paused || a.ended);
+    if (!audio) {
+      if (pool.length < 4) {
+        try {
+          audio = new Audio(src);
+          audio.preload = 'auto';
+          pool.push(audio);
+        } catch (_) {
+          return false;
+        }
+      } else {
+        audio = pool[0];
+      }
+    }
+    try {
+      audio.currentTime = 0;
+      audio.volume = Math.max(0, Math.min(1, volume));
+      const p = audio.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {});
+      }
+      return true;
+    } catch (_) {
+      return false;
     }
   },
 
@@ -990,9 +1225,25 @@ const Sound = {
     this.tone(240, 0.07, 'square', 0.04);
     this.tone(330, 0.09, 'triangle', 0.05, 0.05);
   },
+  vanDrive(quieter = false) {
+    this.playSfx('lieferwagen', quieter ? 0.42 : 0.78, MUSIC_DUCK_DURATION);
+  },
+  horn(volume = 0.72) {
+    if (!this.playSfx('hupe', volume, MUSIC_DUCK_DURATION)) {
+      this.tone(290, 0.11, 'sawtooth', 0.035, 0);
+      this.tone(365, 0.14, 'sawtooth', 0.035, 0.11);
+    }
+  },
   truckHorn() {
-    this.tone(290, 0.11, 'sawtooth', 0.035, 0);
-    this.tone(365, 0.14, 'sawtooth', 0.035, 0.11);
+    this.horn(0.72);
+  },
+  truckDrive(drivingOut = false) {
+    this.playSfx('lastwagen', drivingOut ? 0.62 : 0.74, MUSIC_DUCK_DURATION);
+  },
+  deliveryChime(volume = 0.8) {
+    if (!this.playSfx('lieferung', volume, MUSIC_DUCK_DURATION)) {
+      this.coin();
+    }
   },
   complete() {
     this.tone(523, 0.11, 'triangle', 0.08, 0);
@@ -1004,6 +1255,7 @@ const Sound = {
     this.tone(1568, 0.18, 'sine', 0.06, 0.14);
   },
   upgrade() {
+    if (this.enabled) this.duckMusic(MUSIC_DUCK_DURATION);
     this.tone(220, 0.08, 'square', 0.05, 0);
     this.tone(260, 0.08, 'square', 0.05, 0.14);
     this.tone(440, 0.1, 'triangle', 0.08, 0.34);
@@ -1012,6 +1264,7 @@ const Sound = {
     this.tone(880, 0.24, 'triangle', 0.09, 0.58);
   },
   workshopUpgrade() {
+    if (this.enabled) this.duckMusic(MUSIC_DUCK_DURATION);
     this.tone(196, 0.12, 'square', 0.05, 0);
     this.tone(246, 0.12, 'square', 0.05, 0.16);
     this.tone(294, 0.12, 'square', 0.05, 0.32);
@@ -1020,6 +1273,7 @@ const Sound = {
     });
   },
   levelUp() {
+    if (this.enabled) this.duckMusic(MUSIC_DUCK_DURATION);
     [523, 659, 784, 1046].forEach((f, i) => {
       this.tone(f, 0.18, 'triangle', 0.09, i * 0.09);
     });
@@ -1043,6 +1297,7 @@ function createInitialState() {
     nextDeliveryId: 1,
     nextOutgoingId: 1,
     soundEnabled: true,
+    musicEnabled: true,
     stats: {
       logsBought: 0,
       panelsBought: 0,
@@ -1146,6 +1401,11 @@ let state = loadState();
 
 function loadState() {
   const fresh = createInitialState();
+  const storedMusicPref = readStoredMusicEnabled();
+  if (storedMusicPref !== null) {
+    fresh.musicEnabled = storedMusicPref;
+    Sound.musicEnabled = storedMusicPref;
+  }
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return fresh;
@@ -1343,6 +1603,15 @@ function loadState() {
     }
 
     Sound.enabled = merged.soundEnabled !== false;
+    if (typeof parsed.musicEnabled === 'boolean') {
+      merged.musicEnabled = parsed.musicEnabled;
+    } else if (storedMusicPref !== null) {
+      merged.musicEnabled = storedMusicPref;
+    } else {
+      merged.musicEnabled = true;
+    }
+    Sound.musicEnabled = merged.musicEnabled;
+    writeStoredMusicEnabled(Sound.musicEnabled);
     return merged;
   } catch (_) {
     return fresh;
@@ -3234,6 +3503,8 @@ function upgradeWorkshop() {
 function resetGame() {
   localStorage.removeItem(STORAGE_KEY);
   state = createInitialState();
+  state.soundEnabled = Sound.enabled;
+  state.musicEnabled = Sound.musicEnabled;
   workers = [];
   particles = [];
   floatingTexts = [];
@@ -3337,7 +3608,7 @@ function updateWorkers(dt) {
             w.bubbleLacquered = false;
             del.status = 'driving_out';
             del.vanProgress = 1;
-            Sound.truckHorn();
+            Sound.vanDrive(false);
             const vs = layout.vanSpot;
             addFloatingText(vs.x, vs.y - 96, `🚐 ${w.name} liefert aus!`, '#ffe98a', 20);
             updateHud();
@@ -3626,7 +3897,7 @@ function updateIncomingDeliveries(dt) {
     if (d.remaining <= 0 && !hasIncomingTruck && !spawnedOne) {
       d.arriving = true;
       spawnedOne = true;
-      Sound.truckHorn();
+      Sound.horn();
       const truckKind = d.kind === 'panel'
         ? 'panelDelivery'
         : d.kind === 'supply'
@@ -3662,7 +3933,8 @@ function updateOutgoingDeliveries(dt) {
       if (del.remaining <= 0) {
         del.status = 'returning';
         del.vanProgress = 0;
-        Sound.truckHorn();
+        Sound.horn();
+        Sound.vanDrive(true);
         changed = true;
       }
     } else if (del.status === 'returning') {
@@ -3683,7 +3955,7 @@ function updateOutgoingDeliveries(dt) {
 
         const vs = layout.vanSpot;
         const driverLabel = del.workerName || 'Lieferwagen';
-        Sound.coin();
+        Sound.deliveryChime();
         spawnCoinAnimation(totalMoney);
         addFloatingText(vs.x, vs.y - 95, `+${totalMoney} CHF${del.bonusMoney > 0 ? ' ✨' : ''}`, '#ffe047', 24);
         addFloatingText(vs.x, vs.y - 66, `+${totalXp} XP`, '#9bf06b', 17);
@@ -3753,6 +4025,7 @@ function spawnTruck(kind, cargoCount = 1, woodId = 'fichte', deliveryId = null, 
     unloaded: false,
     bob: 0
   });
+  Sound.truckDrive(false);
 }
 
 function updateTrucks(dt) {
@@ -3789,7 +4062,7 @@ function updateTrucks(dt) {
             const qty = (delObj && delObj.qty) || t.cargo || 1;
             addItem('logs', qty, wId);
             logPilePop = 1.0;
-            Sound.wood();
+            Sound.deliveryChime();
             const ly = getStation('lumberyard');
             if (ly) {
               const woodLabel = formatWoodItemName('logs', wId, qty > 1);
@@ -3801,7 +4074,7 @@ function updateTrucks(dt) {
             const qty = (delObj && delObj.qty) || t.cargo || 1;
             addItem('panels', qty, 'platte');
             panelPilePop = 1.0;
-            Sound.wood();
+            Sound.deliveryChime();
             const py = getStation('panelYard') || getStation('lumberyard');
             if (py) {
               const pLabel = qty > 1 ? 'Plattenpakete' : 'Plattenpaket';
@@ -3815,7 +4088,7 @@ function updateTrucks(dt) {
             const qty = (delObj && delObj.qty) || t.cargo || sInfo.packQty;
             state.inv.supplies[sInfo.id] = (state.inv.supplies[sInfo.id] || 0) + qty;
             flashInventorySlot(sInfo.id);
-            Sound.complete();
+            Sound.deliveryChime();
             const ly = getStation('lumberyard');
             if (ly) {
               addFloatingText(ly.x, ly.y - 96, `+${qty} ${sInfo.name}`, '#b8f7a6', 21);
@@ -3829,6 +4102,7 @@ function updateTrucks(dt) {
       t.pauseTimer -= dt;
       if (t.pauseTimer <= 0) {
         t.phase = 'out';
+        Sound.truckDrive(true);
       }
     } else {
       t.progress = Math.max(0, t.progress - (dt * 0.85) / TIME_SCALE);
@@ -5314,8 +5588,25 @@ function updateHud() {
     elBadgeShop.classList.add('hidden');
   }
 
+  const btnMusic = document.getElementById('btn-music');
+  const iconMusicOn = document.getElementById('icon-music-on');
+  const iconMusicOff = document.getElementById('icon-music-off');
+  if (iconMusicOn) iconMusicOn.classList.toggle('hidden', !Sound.musicEnabled);
+  if (iconMusicOff) iconMusicOff.classList.toggle('hidden', Sound.musicEnabled);
+  if (btnMusic) {
+    btnMusic.classList.toggle('is-muted', !Sound.musicEnabled);
+    btnMusic.setAttribute('aria-pressed', Sound.musicEnabled ? 'true' : 'false');
+    btnMusic.title = Sound.musicEnabled ? 'Musik ausstellen' : 'Musik einschalten';
+  }
+
+  const btnSound = document.getElementById('btn-sound');
   document.getElementById('icon-sound-on').classList.toggle('hidden', !Sound.enabled);
   document.getElementById('icon-sound-off').classList.toggle('hidden', Sound.enabled);
+  if (btnSound) {
+    btnSound.classList.toggle('is-muted', !Sound.enabled);
+    btnSound.setAttribute('aria-pressed', Sound.enabled ? 'true' : 'false');
+    btnSound.title = Sound.enabled ? 'Geräusche ausstellen' : 'Geräusche einschalten';
+  }
 
   updateLiveTransitDom();
   updateHintBanner();
@@ -7749,7 +8040,7 @@ function renderHelpModal() {
     <div class="help-step"><strong>1. Vorausplanen &amp; Lieferzeiten</strong>Stämme, Platten &amp; Kleinmaterial (Leim, Schrauben, Dübel) brauchen Lieferzeit («Unterwegs») – der Lastwagen fährt über die vordere Spur ans Holzlager.</div>
     <div class="help-step"><strong>2. Massivholz, Platten &amp; Direktverkauf</strong>Sägen → Trocknen → Hobeln → Möbel bauen. Ware ohne Auftrag kannst du im Lager (oben rechts auf «Möbel») direkt für 60 % verkaufen!</div>
     <div class="help-step"><strong>3. Auslieferung mit Lieferwagen</strong>Beim Abgeben fährt ein freier Jungschreiner (⭐) oder Erfahrener (👑, ×0.75) über die hintere Spur raus – Lehrlinge (🎓) dürfen nicht liefern!</div>
-    <div class="help-step"><strong>4. Team, Namen &amp; Kamera</strong>Gib deinen Mitarbeitenden eigene Namen (im Shop per ✏️ jederzeit änderbar). Mit 1 Finger verschieben, mit 2 Fingern zoomen!</div>
+    <div class="help-step"><strong>4. Team, Namen, Audio &amp; Kamera</strong>Gib deinen Mitarbeitenden eigene Namen (im Shop per ✏️). Oben rechts lassen sich 🎵 Musik und 🔊 Geräusche getrennt schalten. Mit 1 Finger verschieben, mit 2 Fingern zoomen!</div>
   `;
   elModalBody.appendChild(steps);
 
@@ -8050,13 +8341,43 @@ document.getElementById('btn-furniture-stock').addEventListener('click', () => {
 document.getElementById('btn-help').addEventListener('click', () => {
   Sound.unlock(); Sound.tap(); openNamedModal('help');
 });
+const elBtnMusic = document.getElementById('btn-music');
+if (elBtnMusic) {
+  elBtnMusic.addEventListener('click', () => {
+    const nextOn = !Sound.musicEnabled;
+    Sound.setMusicEnabled(nextOn);
+    state.musicEnabled = Sound.musicEnabled;
+    if (Sound.enabled) {
+      Sound.unlock(true);
+      Sound.tap();
+    }
+    updateHud();
+    saveState(true);
+  });
+}
 document.getElementById('btn-sound').addEventListener('click', () => {
   Sound.enabled = !Sound.enabled;
   state.soundEnabled = Sound.enabled;
-  if (Sound.enabled) { Sound.unlock(); Sound.tap(); }
+  if (Sound.enabled) {
+    Sound.unlock();
+    Sound.tap();
+  } else {
+    Sound.stopAllSfx();
+  }
   updateHud();
   saveState(true);
 });
+
+// Autoplay-Sperre von Browsern: Musik & Audio-Kontext nach der ersten Berührung starten
+function handleUserAudioGesture(e) {
+  const onMusicBtn = Boolean(e && e.target && e.target.closest && e.target.closest('#btn-music'));
+  Sound.unlock(onMusicBtn);
+}
+document.addEventListener('pointerdown', handleUserAudioGesture, { passive: true });
+document.addEventListener('touchstart', handleUserAudioGesture, { passive: true });
+document.addEventListener('click', handleUserAudioGesture, { passive: true });
+document.addEventListener('keydown', handleUserAudioGesture, { passive: true });
+document.addEventListener('visibilitychange', () => Sound.handleVisibilityChange());
 
 // Live-Leiste «Unterwegs» & «Auslieferung»
 if (elBtnTransitIncoming) {
@@ -8155,6 +8476,7 @@ function tick(now) {
   elapsedTime += dt;
 
   updateCamera(dt);
+  Sound.update(dt);
   updateWorkshopTransition(dt);
   updateIncomingDeliveries(dt);
   updateOutgoingDeliveries(dt);

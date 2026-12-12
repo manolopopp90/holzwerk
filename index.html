@@ -198,14 +198,32 @@
         </button>
       </div>
 
-      <!-- Rechte Mini-Werkzeuge: Ton & Hilfe -->
+      <!-- Rechte Mini-Werkzeuge: Musik, Geräusche & Hilfe -->
       <div class="hud-right">
-        <button type="button" id="btn-sound" class="icon-btn" title="Ton an/aus" aria-label="Ton an oder aus">
-          <svg id="icon-sound-on" viewBox="0 0 28 28"><path d="M5 11 H10 L16 6 V22 L10 17 H5 Z" fill="#fff3d6" stroke="#5a3112" stroke-width="2" stroke-linejoin="round"/><path d="M19.5 10 C21.5 12 21.5 16 19.5 18" fill="none" stroke="#fff3d6" stroke-width="2.2" stroke-linecap="round"/><path d="M22.5 7.5 C26 11 26 17 22.5 20.5" fill="none" stroke="#fff3d6" stroke-width="2.2" stroke-linecap="round"/></svg>
-          <svg id="icon-sound-off" viewBox="0 0 28 28" class="hidden"><path d="M5 11 H10 L16 6 V22 L10 17 H5 Z" fill="#e6cbb0" stroke="#5a3112" stroke-width="2" stroke-linejoin="round"/><line x1="19" y1="10" x2="25" y2="18" stroke="#ff7675" stroke-width="2.6" stroke-linecap="round"/><line x1="25" y1="10" x2="19" y2="18" stroke="#ff7675" stroke-width="2.6" stroke-linecap="round"/></svg>
+        <button type="button" id="btn-music" class="icon-btn" title="Musik an/aus" aria-label="Hintergrundmusik an oder aus" aria-pressed="true">
+          <svg id="icon-music-on" viewBox="0 0 28 28" aria-hidden="true">
+            <path d="M11 19.5 V8.6 L22.5 6.4 V17.2" fill="none" stroke="#5a3112" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M11 19.5 V8.6 L22.5 6.4 V17.2" fill="none" stroke="#fff3d6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M11 12.2 L22.5 10" fill="none" stroke="#fff3d6" stroke-width="2.2" stroke-linecap="round"/>
+            <ellipse cx="8.6" cy="20.4" rx="3.5" ry="2.6" transform="rotate(-14 8.6 20.4)" fill="#fff3d6" stroke="#5a3112" stroke-width="1.8"/>
+            <ellipse cx="20.1" cy="18.1" rx="3.5" ry="2.6" transform="rotate(-14 20.1 18.1)" fill="#fff3d6" stroke="#5a3112" stroke-width="1.8"/>
+          </svg>
+          <svg id="icon-music-off" viewBox="0 0 28 28" class="hidden" aria-hidden="true">
+            <path d="M11 19.5 V8.6 L22.5 6.4 V17.2" fill="none" stroke="#5a3112" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.75"/>
+            <path d="M11 19.5 V8.6 L22.5 6.4 V17.2" fill="none" stroke="#e6cbb0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M11 12.2 L22.5 10" fill="none" stroke="#e6cbb0" stroke-width="2" stroke-linecap="round"/>
+            <ellipse cx="8.6" cy="20.4" rx="3.4" ry="2.5" transform="rotate(-14 8.6 20.4)" fill="#e6cbb0" stroke="#5a3112" stroke-width="1.7"/>
+            <ellipse cx="20.1" cy="18.1" rx="3.4" ry="2.5" transform="rotate(-14 20.1 18.1)" fill="#e6cbb0" stroke="#5a3112" stroke-width="1.7"/>
+            <line x1="4.8" y1="5.2" x2="23.2" y2="23.2" stroke="#5a3112" stroke-width="4.8" stroke-linecap="round"/>
+            <line x1="4.8" y1="5.2" x2="23.2" y2="23.2" stroke="#ff7675" stroke-width="2.8" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <button type="button" id="btn-sound" class="icon-btn" title="Geräusche an/aus" aria-label="Geräusche an oder aus" aria-pressed="true">
+          <svg id="icon-sound-on" viewBox="0 0 28 28" aria-hidden="true"><path d="M5 11 H10 L16 6 V22 L10 17 H5 Z" fill="#fff3d6" stroke="#5a3112" stroke-width="2" stroke-linejoin="round"/><path d="M19.5 10 C21.5 12 21.5 16 19.5 18" fill="none" stroke="#fff3d6" stroke-width="2.2" stroke-linecap="round"/><path d="M22.5 7.5 C26 11 26 17 22.5 20.5" fill="none" stroke="#fff3d6" stroke-width="2.2" stroke-linecap="round"/></svg>
+          <svg id="icon-sound-off" viewBox="0 0 28 28" class="hidden" aria-hidden="true"><path d="M5 11 H10 L16 6 V22 L10 17 H5 Z" fill="#e6cbb0" stroke="#5a3112" stroke-width="2" stroke-linejoin="round"/><line x1="19" y1="10" x2="25" y2="18" stroke="#ff7675" stroke-width="2.6" stroke-linecap="round"/><line x1="25" y1="10" x2="19" y2="18" stroke="#ff7675" stroke-width="2.6" stroke-linecap="round"/></svg>
         </button>
         <button type="button" id="btn-help" class="icon-btn" title="Spielhilfe & Neustart" aria-label="Spielhilfe und Einstellungen">
-          <svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="11" fill="none" stroke="#fff3d6" stroke-width="2.2"/><text x="14" y="19.5" text-anchor="middle" font-size="16" font-weight="900" fill="#fff3d6">?</text></svg>
+          <svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" fill="none" stroke="#fff3d6" stroke-width="2.2"/><text x="14" y="19.5" text-anchor="middle" font-size="16" font-weight="900" fill="#fff3d6">?</text></svg>
         </button>
       </div>
     </header>
