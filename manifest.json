@@ -1,0 +1,23 @@
+{
+ "name": "Holzwerk – Schreinerspiel",
+ "short_name": "Holzwerk",
+ "start_url": "./",
+ "scope": "./",
+ "display": "fullscreen",
+ "orientation": "landscape",
+ "background_color": "#3b2412",
+ "theme_color": "#7a4a22",
+ "icons": [
+  {
+   "src": "assets/icon_192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "assets/icon_512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any maskable"
+  }
+ ]
+}

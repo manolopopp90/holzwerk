@@ -3539,3 +3539,7 @@ html, body {
   .bottom-bar .action-btn { flex: 1 1 0; padding: 6px 8px; gap: 6px; }
 }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+/* Vollbild / Notch: Abstand zum oberen Tablet-Rand */
+#top-hud { margin-top: env(safe-area-inset-top, 0px); }
+@media (display-mode: browser) { #top-hud { margin-top: max(env(safe-area-inset-top, 0px), 0px); } }

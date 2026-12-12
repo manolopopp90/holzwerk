@@ -4,7 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Holzwerk – Schreinerspiel</title>
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#7a4a22">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="icon" href="assets/icon_192.png">
 </head>
 <body>
   <div id="game-shell" class="in-menu">
@@ -340,6 +345,7 @@
 
       <!-- Rechte Mini-Werkzeuge: Musik, Geräusche, Hilfe & Menü -->
       <div class="hud-right">
+        <button type="button" id="btn-fullscreen" class="icon-btn" title="Vollbild an/aus" aria-label="Vollbild" style="font-size:20px;font-weight:900;color:#5a3112">⛶</button>
         <button type="button" id="btn-music" class="icon-btn" data-music-toggle="1" title="Musik an/aus" aria-label="Hintergrundmusik an oder aus" aria-pressed="true">
           <svg id="icon-music-on" viewBox="0 0 28 28" aria-hidden="true">
             <path d="M11 19.5 V8.6 L22.5 6.4 V17.2" fill="none" stroke="#5a3112" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
@@ -474,6 +480,20 @@
     </div>
   </div>
 
-  <script src="game.js?v=11"></script>
+  <script src="game.js?v=12"></script>
+  <script>
+  (function(){
+    var d=document, de=d.documentElement;
+    function isFs(){return !!(d.fullscreenElement||d.webkitFullscreenElement);}
+    function enter(){var f=de.requestFullscreen||de.webkitRequestFullscreen; if(f&&!isFs()){try{var p=f.call(de,{navigationUI:'hide'}); if(p&&p.catch)p.catch(function(){});}catch(e){}}}
+    function exit(){var f=d.exitFullscreen||d.webkitExitFullscreen; if(f&&isFs()) f.call(d);}
+    var auto=localStorage.getItem('holzwerk_fullscreen')!=='0';
+    function firstTap(){ if(auto) enter(); }
+    d.addEventListener('pointerup',firstTap,{capture:true});
+    var b=d.getElementById('btn-fullscreen');
+    if(b) b.addEventListener('click',function(e){e.stopPropagation(); if(isFs()){auto=false;localStorage.setItem('holzwerk_fullscreen','0');exit();} else {auto=true;localStorage.setItem('holzwerk_fullscreen','1');enter();}});
+    if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function(){});
+  })();
+  </script>
 </body>
 </html>
