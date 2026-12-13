@@ -104,9 +104,9 @@ const ASSET_FILES = {
   ware_3d: 'assets/ware_3d.png',
   mat_filament: 'assets/mat_filament.png',
   lagerschrank: 'assets/lagerschrank.png',
-  lagerschrank_1: 'assets/lagerschrank_1.png',
-  lagerschrank_2: 'assets/lagerschrank_2.png',
-  lagerschrank_3: 'assets/lagerschrank_3.png'
+  lagerschrank_1: 'assets/lagerschrank_1.png?v=2',
+  lagerschrank_2: 'assets/lagerschrank_2.png?v=2',
+  lagerschrank_3: 'assets/lagerschrank_3.png?v=2'
 };
 
 // Harmonische Grössen & Boden-Anker (y = Bodenkontakt-Mitte für Tiefensortierung)
