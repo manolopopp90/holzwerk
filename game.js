@@ -105,7 +105,7 @@ const ASSET_FILES = {
   mat_filament: 'assets/mat_filament.png',
   lagerschrank: 'assets/lagerschrank.png',
   lagerschrank_1: 'assets/lagerschrank_1.png?v=2',
-  lagerschrank_2: 'assets/lagerschrank_2.png?v=2',
+  lagerschrank_2: 'assets/lagerschrank_2.png?v=3',
   lagerschrank_3: 'assets/lagerschrank_3.png?v=2'
 };
 
