@@ -103,7 +103,10 @@ const ASSET_FILES = {
   ware_graviert: 'assets/ware_graviert.png',
   ware_3d: 'assets/ware_3d.png',
   mat_filament: 'assets/mat_filament.png',
-  lagerschrank: 'assets/lagerschrank.png'
+  lagerschrank: 'assets/lagerschrank.png',
+  lagerschrank_1: 'assets/lagerschrank_1.png',
+  lagerschrank_2: 'assets/lagerschrank_2.png',
+  lagerschrank_3: 'assets/lagerschrank_3.png'
 };
 
 // Harmonische Grössen & Boden-Anker (y = Bodenkontakt-Mitte für Tiefensortierung)
@@ -157,8 +160,16 @@ const SPRITE_CONFIG = {
   ware_graviert: { targetH: 64, anchorY: 0.86, shadowW: 54, shadowH: 18 },
   ware_3d: { targetH: 64, anchorY: 0.86, shadowW: 54, shadowH: 18 },
   mat_filament: { targetH: 64, anchorY: 0.86, shadowW: 52, shadowH: 18 },
-  lagerschrank: { targetH: 146, anchorY: 0.87, shadowW: 112, shadowH: 38 }
+  lagerschrank: { targetH: 146, anchorY: 0.87, shadowW: 112, shadowH: 38 },
+  lagerschrank_1: { targetH: 178, anchorY: 0.97, shadowW: 70, shadowH: 20 },
+  lagerschrank_2: { targetH: 178, anchorY: 0.97, shadowW: 70, shadowH: 20 },
+  lagerschrank_3: { targetH: 178, anchorY: 0.97, shadowW: 70, shadowH: 20 }
 };
+// v0.14: Lagerschrank fix an der Wand oben links, Aussehen je Werkstattstufe
+function getStorageSpriteKey(lvl) {
+  const l = Math.max(1, Math.min(3, lvl || (state ? state.workshopLevel : 1)));
+  return 'lagerschrank_' + l;
+}
 
 const IMAGES = {};
 let assetsReady = false;
@@ -976,7 +987,7 @@ const WORKSHOP_LAYOUTS = {
   1: {
     stations: {
       lumberyard: { id: 'lumberyard', name: 'Holzlager', x: 1020, y: 544, workX: 934, workY: 554, hitRadius: 84 },
-      storage:    { id: 'storage', name: 'Lagerschrank', x: 746, y: 498, workX: 696, workY: 514, hitRadius: 84 },
+      storage:    { id: 'storage', name: 'Lagerschrank', x: 175, y: 412, workX: 215, workY: 446, hitRadius: 70, wallMounted: true },
       saw:        { id: 'saw', name: 'Sägerei', x: 756, y: 600, workX: 682, workY: 606, hitRadius: 88 },
       drying:     { id: 'drying', name: 'Trocknung', x: 575, y: 456, workX: 642, workY: 478, hitRadius: 88 },
       drafting:   { id: 'drafting', name: 'Zeichnungsbrett', x: 454, y: 468, workX: 514, workY: 492, hitRadius: 82 },
@@ -1036,7 +1047,7 @@ const WORKSHOP_LAYOUTS = {
   2: {
     stations: {
       lumberyard: { id: 'lumberyard', name: 'Holzlager', x: 1048, y: 510, workX: 960, workY: 528, hitRadius: 84 },
-      storage:    { id: 'storage', name: 'Lagerschrank', x: 642, y: 476, workX: 602, workY: 494, hitRadius: 84 },
+      storage:    { id: 'storage', name: 'Lagerschrank', x: 175, y: 436, workX: 215, workY: 470, hitRadius: 70, wallMounted: true },
       panelYard:  { id: 'panelYard', name: 'Plattenlager', x: 916, y: 584, workX: 838, workY: 574, hitRadius: 82 },
       saw:        { id: 'saw', name: 'Sägerei', x: 730, y: 520, workX: 668, workY: 526, hitRadius: 86 },
       drying:     { id: 'drying', name: 'Trocknung', x: 624, y: 408, workX: 612, workY: 462, hitRadius: 86 },
@@ -1099,7 +1110,7 @@ const WORKSHOP_LAYOUTS = {
   3: {
     stations: {
       lumberyard: { id: 'lumberyard', name: 'Holzlager', x: 1064, y: 502, workX: 978, workY: 520, hitRadius: 88 },
-      storage:    { id: 'storage', name: 'Lagerschrank', x: 680, y: 578, workX: 640, workY: 556, hitRadius: 84 },
+      storage:    { id: 'storage', name: 'Lagerschrank', x: 165, y: 432, workX: 205, workY: 466, hitRadius: 70, wallMounted: true },
       panelYard:  { id: 'panelYard', name: 'Plattenlager', x: 946, y: 574, workX: 868, workY: 566, hitRadius: 86 },
       saw:        { id: 'saw', name: 'Sägerei', x: 756, y: 518, workX: 692, workY: 524, hitRadius: 88 },
       drying:     { id: 'drying', name: 'Trocknung', x: 662, y: 418, workX: 646, workY: 470, hitRadius: 88 },
@@ -1241,7 +1252,7 @@ function getCommittedStation(stationId, lvl = null) {
   const def = layout.stations[stationId];
   if (!def) return null;
   const customMap = state && state.stationPos && state.stationPos[level];
-  const custom = customMap && customMap[stationId];
+  const custom = stationId === 'storage' ? null : (customMap && customMap[stationId]);
   if (custom && Number.isFinite(custom.x) && Number.isFinite(custom.y)) {
     const ws = computeWorkSpotForStation(def, custom.x, custom.y, level);
     return {
@@ -2527,7 +2538,7 @@ function getItemImagePath(key, woodId = 'fichte') {
 
 function getStationSpriteKey(stationId) {
   if (stationId === 'lumberyard') return 'stamm';
-  if (stationId === 'storage') return 'lagerschrank';
+  if (stationId === 'storage') return getStorageSpriteKey();
   if (BUILDINGS[stationId]) return BUILDINGS[stationId].sprite;
   const info = getMachineInfo(stationId);
   if (info) return info.sprite;
@@ -6210,7 +6221,7 @@ function drawStationSprite(stationId, time) {
   if (stationId === 'storage') {
     const popBoost = storagePop > 0 ? Math.sin(storagePop * Math.PI) * 0.08 : 0;
     const sc = (1 + popBoost) * dragFx.scaleBoost;
-    drawSpriteAnchored('lagerschrank', st.x, st.y, {
+    drawSpriteAnchored(getStorageSpriteKey(), st.x, st.y, {
       scaleX: sc,
       scaleY: sc,
       offsetY: dragFx.offsetY,
@@ -6677,7 +6688,7 @@ function drawStationOverlays(time) {
     // Fortschrittsbalken, Fertig-Symbole, Hinweis-/Sprechblasen und Lagerschrank-Zähler-Badge bleiben bestehen.
     if (id === 'storage') {
       const totalItems = getTotalStorageCount();
-      const szSt = getSpriteDrawSize('lagerschrank');
+      const szSt = getSpriteDrawSize(getStorageSpriteKey());
       const dragFxSt = getStationDragRenderStyle('storage');
       const lowSup = hasLowSupplyWarning();
       const badgeTxt = totalItems > 999 ? '999+' : String(totalItems);
@@ -10101,7 +10112,7 @@ function renderFurnitureStockModal() {
   summaryBar.className = 'storage-summary-bar';
   summaryBar.innerHTML = `
     <div class="storage-summary-left">
-      <img src="${ASSET_FILES.lagerschrank}" class="storage-summary-img" alt="Lagerschrank">
+      <img src="${ASSET_FILES[getStorageSpriteKey()]}" class="storage-summary-img" alt="Lagerschrank">
       <div class="storage-summary-stats">
         <div class="storage-summary-main">
           <strong>Gesamtanzahl: ${totalCount} ${totalCount === 1 ? 'Stück' : 'Stück'}</strong>
@@ -10122,7 +10133,7 @@ function renderFurnitureStockModal() {
     const emptyBox = document.createElement('div');
     emptyBox.className = 'storage-empty-state';
     emptyBox.innerHTML = `
-      <img src="${ASSET_FILES.lagerschrank}" class="storage-empty-img" alt="">
+      <img src="${ASSET_FILES[getStorageSpriteKey()]}" class="storage-empty-img" alt="">
       <div class="storage-empty-title">Das Lager ist leer</div>
       <div class="storage-empty-sub">Kaufe Stämme, Platten oder Material ein und stelle neue Waren in der Werkstatt her.</div>
     `;
@@ -11033,7 +11044,7 @@ canvas.addEventListener('pointerdown', (e) => {
     if (!workshopTransition) {
       const worldPt = screenToWorld(e.clientX, e.clientY);
       const hit = findStationAt(worldPt.x, worldPt.y);
-      if (hit && hit !== 'deliveryVan' && isStationBuilt(hit)) {
+      if (hit && hit !== 'deliveryVan' && hit !== 'storage' && isStationBuilt(hit)) {
         stationDrag.pendingStationId = hit;
         stationDrag.pendingPointerId = e.pointerId;
         stationDrag.pendingStartTime = performance.now();
