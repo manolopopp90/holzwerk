@@ -4222,3 +4222,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 .bottom-bar .action-btn { flex: 0 1 auto; }
 @media (max-width: 900px) { .bottom-bar .action-btn { flex: 1 1 0; } }
+
+/* iOS-Fix: dynamische Viewport-Hoehe (Safari-Adressleiste) */
+#game-shell { height: 100vh; height: 100dvh; }
+html, body { height: 100%; overscroll-behavior: none; -webkit-text-size-adjust: 100%; }

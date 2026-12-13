@@ -5872,8 +5872,10 @@ function updateCamera(dt) {
 
 function resizeCanvas() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const w = Math.max(1, window.innerWidth);
-  const h = Math.max(1, window.innerHeight);
+  // iOS-Fix: echte Darstellungsgroesse des Canvas nehmen (100vh != innerHeight auf iPhone)
+  const cr = canvas.getBoundingClientRect();
+  const w = Math.max(1, Math.round(cr.width) || window.innerWidth);
+  const h = Math.max(1, Math.round(cr.height) || window.innerHeight);
   canvas.width = Math.round(w * dpr);
   canvas.height = Math.round(h * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -5897,8 +5899,8 @@ function resizeCanvas() {
 
 function screenToWorld(clientX, clientY) {
   const rect = canvas.getBoundingClientRect();
-  const sx = clientX - rect.left;
-  const sy = clientY - rect.top;
+  const sx = (clientX - rect.left) * (camera.viewportW / (rect.width || camera.viewportW));
+  const sy = (clientY - rect.top) * (camera.viewportH / (rect.height || camera.viewportH));
   return {
     x: (sx - camera.viewportW * 0.5) / camera.zoom + camera.x,
     y: (sy - camera.viewportH * 0.5) / camera.zoom + camera.y
@@ -11487,6 +11489,11 @@ window.addEventListener('keydown', (e) => {
   }
 });
 window.addEventListener('resize', resizeCanvas);
+// iOS-Fix: Safari meldet Groessenaenderungen (Adressleiste, Drehen) verzoegert
+window.addEventListener('orientationchange', () => { setTimeout(resizeCanvas, 300); setTimeout(resizeCanvas, 800); });
+if (window.visualViewport) window.visualViewport.addEventListener('resize', () => setTimeout(resizeCanvas, 50));
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+setTimeout(resizeCanvas, 500);
 
 // ==========================================================================
 // HAUPTSCHLEIFE
