@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Holzwerk – Schreinerspiel</title>
-  <link rel="stylesheet" href="style.css?v=16">
+  <link rel="stylesheet" href="style.css?v=17">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#7a4a22">
   <meta name="mobile-web-app-capable" content="yes">
@@ -170,7 +170,7 @@
     <!-- Haupt-Canvas (Innenansicht der Schreinerei) -->
     <canvas id="game-canvas" width="1344" height="756" aria-label="Holzwerk Schreinerei"></canvas>
 
-    <!-- Oberes HUD: Geld, Level/XP, Lagerbestand -->
+    <!-- Oberes HUD: Geld, Level/XP und Werkzeug-Knöpfe (Lager im Lagerschrank) -->
     <header id="top-hud" class="wood-bar">
       <div class="hud-left">
         <div id="money-pill" class="hud-pill money-pill" title="Dein Geld in Schweizer Franken">
@@ -191,208 +191,6 @@
             <div class="xp-track"><div id="hud-xp-fill" class="xp-fill" style="width: 0%"></div></div>
           </div>
         </div>
-      </div>
-
-      <!-- Lagerbestand -->
-      <div id="inventory-bar" class="inventory-bar" aria-label="Lagerbestand">
-        <button type="button" class="inv-slot" data-item="logs" title="Baumstämme im Holzlager (Fichte, Eiche, Nussbaum)">
-          <span class="inv-svg" aria-hidden="true">
-            <img id="inv-img-logs" src="assets/stamm.png" class="inv-img" alt="">
-          </span>
-          <span class="inv-info">
-            <span class="inv-top-row">
-              <span class="inv-name">Stamm</span>
-              <strong id="inv-logs" class="inv-count">0</strong>
-            </span>
-            <span id="inv-dots-logs" class="inv-wood-dots"></span>
-          </span>
-        </button>
-
-        <button type="button" class="inv-slot inv-slot-rough" data-item="rough" title="Klotzbretter (frisch gesägt)">
-          <span class="inv-svg" aria-hidden="true">
-            <img id="inv-img-rough" src="assets/brett_fichte.png" class="inv-img" alt="">
-          </span>
-          <span class="inv-info">
-            <span class="inv-top-row">
-              <span class="inv-name">Klotzbr.</span>
-              <strong id="inv-rough" class="inv-count">0</strong>
-            </span>
-            <span id="inv-dots-rough" class="inv-wood-dots"></span>
-          </span>
-        </button>
-
-        <button type="button" class="inv-slot inv-slot-dried" data-item="dried" title="Getrocknete Bretter">
-          <span class="inv-svg" aria-hidden="true">
-            <img id="inv-img-dried" src="assets/brett_fichte.png" class="inv-img" alt="">
-            <span class="inv-stage-mark" aria-hidden="true">☀</span>
-          </span>
-          <span class="inv-info">
-            <span class="inv-top-row">
-              <span class="inv-name">Trocken</span>
-              <strong id="inv-dried" class="inv-count">0</strong>
-            </span>
-            <span id="inv-dots-dried" class="inv-wood-dots"></span>
-          </span>
-        </button>
-
-        <button type="button" class="inv-slot inv-slot-planed" data-item="planed" title="Gehobelte Bretter (glatt und bereit für Möbel)">
-          <span class="inv-svg" aria-hidden="true">
-            <img id="inv-img-planed" src="assets/brett_fichte.png" class="inv-img" alt="">
-            <span class="inv-stage-mark inv-stage-sparkle" aria-hidden="true">✦</span>
-          </span>
-          <span class="inv-info">
-            <span class="inv-top-row">
-              <span class="inv-name">Gehobelt</span>
-              <strong id="inv-planed" class="inv-count">0</strong>
-            </span>
-            <span id="inv-dots-planed" class="inv-wood-dots"></span>
-          </span>
-        </button>
-
-        <button type="button" id="inv-slot-panels" class="inv-slot inv-slot-panel hidden" data-item="panels" title="Plattenpakete im Plattenlager">
-          <span class="inv-svg" aria-hidden="true">
-            <img src="assets/platten.png" class="inv-img" alt="">
-          </span>
-          <span class="inv-info">
-            <span class="inv-top-row">
-              <span class="inv-name">Platten</span>
-              <strong id="inv-panels" class="inv-count">0</strong>
-            </span>
-            <span class="inv-panel-sub">Lager</span>
-          </span>
-        </button>
-
-        <button type="button" id="inv-slot-panelCuts" class="inv-slot inv-slot-panel hidden" data-item="panelCuts" title="Zuschnitte aus der Plattenfräse">
-          <span class="inv-svg" aria-hidden="true">
-            <img src="assets/platten.png" class="inv-img" alt="">
-            <span class="inv-stage-mark inv-stage-cut" aria-hidden="true">✂</span>
-          </span>
-          <span class="inv-info">
-            <span class="inv-top-row">
-              <span class="inv-name">Zuschn.</span>
-              <strong id="inv-panelCuts" class="inv-count">0</strong>
-            </span>
-            <span class="inv-panel-sub">Fräse</span>
-          </span>
-        </button>
-
-        <button type="button" id="inv-slot-cncParts" class="inv-slot inv-slot-panel hidden" data-item="cncParts" title="CNC-bearbeitete Teile für Plattenmöbel">
-          <span class="inv-svg" aria-hidden="true">
-            <img src="assets/platten.png" class="inv-img" alt="">
-            <span class="inv-stage-mark inv-stage-cnc" aria-hidden="true">⚙</span>
-          </span>
-          <span class="inv-info">
-            <span class="inv-top-row">
-              <span class="inv-name">CNC-Teile</span>
-              <strong id="inv-cncParts" class="inv-count">0</strong>
-            </span>
-            <span class="inv-panel-sub">CNC</span>
-          </span>
-        </button>
-
-        <button type="button" id="inv-slot-leim" class="inv-slot inv-slot-supply" data-item="leim" title="Holzleim – im Shop unter Material nachbestellen">
-          <span class="inv-svg" aria-hidden="true">
-            <img src="assets/mat_leim.png" class="inv-img" alt="">
-          </span>
-          <span class="inv-info">
-            <span class="inv-top-row">
-              <span class="inv-name">Leim</span>
-              <strong id="inv-leim" class="inv-count">20</strong>
-            </span>
-            <span class="inv-supply-sub">Mat.</span>
-          </span>
-        </button>
-
-        <button type="button" id="inv-slot-schrauben" class="inv-slot inv-slot-supply" data-item="schrauben" title="Holzschrauben – im Shop unter Material nachbestellen">
-          <span class="inv-svg" aria-hidden="true">
-            <img src="assets/mat_schrauben.png" class="inv-img" alt="">
-          </span>
-          <span class="inv-info">
-            <span class="inv-top-row">
-              <span class="inv-name">Schr.</span>
-              <strong id="inv-schrauben" class="inv-count">40</strong>
-            </span>
-            <span class="inv-supply-sub">Mat.</span>
-          </span>
-        </button>
-
-        <button type="button" id="inv-slot-duebel" class="inv-slot inv-slot-supply" data-item="duebel" title="Holzdübel – im Shop unter Material nachbestellen">
-          <span class="inv-svg" aria-hidden="true">
-            <img src="assets/mat_duebel.png" class="inv-img" alt="">
-          </span>
-          <span class="inv-info">
-            <span class="inv-top-row">
-              <span class="inv-name">Dübel</span>
-              <strong id="inv-duebel" class="inv-count">30</strong>
-            </span>
-            <span class="inv-supply-sub">Mat.</span>
-          </span>
-        </button>
-
-        <button type="button" id="inv-slot-filament" class="inv-slot inv-slot-supply inv-slot-filament hidden" data-item="filament" title="3D-Filament – im Shop unter Material nachbestellen">
-          <span class="inv-svg" aria-hidden="true">
-            <img src="assets/mat_filament.png" class="inv-img" alt="">
-          </span>
-          <span class="inv-info">
-            <span class="inv-top-row">
-              <span class="inv-name">Filam.</span>
-              <strong id="inv-filament" class="inv-count">0</strong>
-            </span>
-            <span class="inv-supply-sub">3D-Mat.</span>
-          </span>
-        </button>
-
-        <button type="button" id="inv-slot-plans" class="inv-slot inv-slot-plan hidden" data-item="plans" title="Baupläne (am Zeichnungsbrett / Computer zeichnen)">
-          <span class="inv-svg" aria-hidden="true">
-            <img src="assets/ware_plan.png" class="inv-img" alt="">
-          </span>
-          <span class="inv-info">
-            <span class="inv-top-row">
-              <span class="inv-name">Pläne</span>
-              <strong id="inv-plans" class="inv-count">0</strong>
-            </span>
-            <span class="inv-panel-sub">📐 CAD</span>
-          </span>
-        </button>
-
-        <button type="button" id="inv-slot-engraved" class="inv-slot inv-slot-engraved hidden" data-item="engraved" title="Gravierte Produkte aus der Lasergravurmaschine">
-          <span class="inv-svg" aria-hidden="true">
-            <img src="assets/ware_graviert.png" class="inv-img" alt="">
-          </span>
-          <span class="inv-info">
-            <span class="inv-top-row">
-              <span class="inv-name">Graviert</span>
-              <strong id="inv-engraved" class="inv-count">0</strong>
-            </span>
-            <span id="inv-dots-engraved" class="inv-wood-dots"></span>
-          </span>
-        </button>
-
-        <button type="button" id="inv-slot-print3d" class="inv-slot inv-slot-print3d hidden" data-item="print3d" title="3D-Druckwaren (Griffe, Figuren, Haken)">
-          <span class="inv-svg" aria-hidden="true">
-            <img src="assets/ware_3d.png" class="inv-img" alt="">
-          </span>
-          <span class="inv-info">
-            <span class="inv-top-row">
-              <span class="inv-name">3D-Ware</span>
-              <strong id="inv-print3d" class="inv-count">0</strong>
-            </span>
-            <span class="inv-panel-sub">Druck</span>
-          </span>
-        </button>
-
-        <button type="button" id="btn-furniture-stock" class="inv-slot inv-slot-clickable" data-item="furniture" title="Lager &amp; Direktverkauf öffnen (fertige Möbel &amp; Holz verkaufen)">
-          <span class="inv-svg" aria-hidden="true">
-            <img id="inv-img-furniture" src="assets/moebel_hocker.png" class="inv-img" alt="">
-          </span>
-          <span class="inv-info">
-            <span class="inv-top-row">
-              <span class="inv-name">Möbel</span>
-              <strong id="inv-furniture" class="inv-count">0</strong>
-            </span>
-            <span id="inv-dots-furniture" class="inv-wood-dots"></span>
-          </span>
-        </button>
       </div>
 
       <!-- Rechte Mini-Werkzeuge: Musik, Geräusche, Hilfe & Menü -->
@@ -532,7 +330,7 @@
     </div>
   </div>
 
-  <script src="game.js?v=16"></script>
+  <script src="game.js?v=17"></script>
   <script src="cloudsync.js?v=2"></script>
   <script>
   (function(){

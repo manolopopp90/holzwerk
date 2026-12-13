@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Holzwerk – Schreinerspiel (v0.12 – Keine Beschriftung, Maschinen verschieben)
+   Holzwerk – Schreinerspiel (v0.13 – Lagerschrank statt Lager-Anzeige im HUD)
    Reines HTML5 + Canvas 2D, offline, Touch-first, isometrische Werkstatt
    ========================================================================== */
 
@@ -102,7 +102,8 @@ const ASSET_FILES = {
   ware_plan: 'assets/ware_plan.png',
   ware_graviert: 'assets/ware_graviert.png',
   ware_3d: 'assets/ware_3d.png',
-  mat_filament: 'assets/mat_filament.png'
+  mat_filament: 'assets/mat_filament.png',
+  lagerschrank: 'assets/lagerschrank.png'
 };
 
 // Harmonische Grössen & Boden-Anker (y = Bodenkontakt-Mitte für Tiefensortierung)
@@ -155,7 +156,8 @@ const SPRITE_CONFIG = {
   ware_plan: { targetH: 64, anchorY: 0.86, shadowW: 54, shadowH: 18 },
   ware_graviert: { targetH: 64, anchorY: 0.86, shadowW: 54, shadowH: 18 },
   ware_3d: { targetH: 64, anchorY: 0.86, shadowW: 54, shadowH: 18 },
-  mat_filament: { targetH: 64, anchorY: 0.86, shadowW: 52, shadowH: 18 }
+  mat_filament: { targetH: 64, anchorY: 0.86, shadowW: 52, shadowH: 18 },
+  lagerschrank: { targetH: 146, anchorY: 0.87, shadowW: 112, shadowH: 38 }
 };
 
 const IMAGES = {};
@@ -974,6 +976,7 @@ const WORKSHOP_LAYOUTS = {
   1: {
     stations: {
       lumberyard: { id: 'lumberyard', name: 'Holzlager', x: 1020, y: 544, workX: 934, workY: 554, hitRadius: 84 },
+      storage:    { id: 'storage', name: 'Lagerschrank', x: 746, y: 498, workX: 696, workY: 514, hitRadius: 84 },
       saw:        { id: 'saw', name: 'Sägerei', x: 756, y: 600, workX: 682, workY: 606, hitRadius: 88 },
       drying:     { id: 'drying', name: 'Trocknung', x: 575, y: 456, workX: 642, workY: 478, hitRadius: 88 },
       drafting:   { id: 'drafting', name: 'Zeichnungsbrett', x: 454, y: 468, workX: 514, workY: 492, hitRadius: 82 },
@@ -1033,6 +1036,7 @@ const WORKSHOP_LAYOUTS = {
   2: {
     stations: {
       lumberyard: { id: 'lumberyard', name: 'Holzlager', x: 1048, y: 510, workX: 960, workY: 528, hitRadius: 84 },
+      storage:    { id: 'storage', name: 'Lagerschrank', x: 642, y: 476, workX: 602, workY: 494, hitRadius: 84 },
       panelYard:  { id: 'panelYard', name: 'Plattenlager', x: 916, y: 584, workX: 838, workY: 574, hitRadius: 82 },
       saw:        { id: 'saw', name: 'Sägerei', x: 730, y: 520, workX: 668, workY: 526, hitRadius: 86 },
       drying:     { id: 'drying', name: 'Trocknung', x: 624, y: 408, workX: 612, workY: 462, hitRadius: 86 },
@@ -1095,6 +1099,7 @@ const WORKSHOP_LAYOUTS = {
   3: {
     stations: {
       lumberyard: { id: 'lumberyard', name: 'Holzlager', x: 1064, y: 502, workX: 978, workY: 520, hitRadius: 88 },
+      storage:    { id: 'storage', name: 'Lagerschrank', x: 680, y: 578, workX: 640, workY: 556, hitRadius: 84 },
       panelYard:  { id: 'panelYard', name: 'Plattenlager', x: 946, y: 574, workX: 868, workY: 566, hitRadius: 86 },
       saw:        { id: 'saw', name: 'Sägerei', x: 756, y: 518, workX: 692, workY: 524, hitRadius: 88 },
       drying:     { id: 'drying', name: 'Trocknung', x: 662, y: 418, workX: 646, workY: 470, hitRadius: 88 },
@@ -2308,6 +2313,7 @@ function resetRuntimeEntities() {
   workshopTransition = null;
   logPilePop = 0;
   panelPilePop = 0;
+  storagePop = 0;
   recentOrderFurnitureIds = [];
   lastBuiltFurniture = { id: 'hocker', wood: 'fichte', lacquered: false };
   hoveredStationId = null;
@@ -2404,6 +2410,7 @@ let upgradeAnims = {}; // stationId -> { oldKey, newKey, elapsed, duration, swap
 let workshopTransition = null; // { fromLevel, toLevel, fromBgKey, toBgKey, elapsed, duration, confettiBurstDone, title, bonusPct }
 let logPilePop = 0; // kleine Sprung-Animation wenn der Lastwagen Stämme ablädt
 let panelPilePop = 0; // kleine Sprung-Animation wenn der Lastwagen Platten ablädt
+let storagePop = 0; // kleine Sprung-Animation am Lagerschrank bei Wareneingang
 let lastBuiltFurniture = { id: 'hocker', wood: 'fichte', lacquered: false };
 let hoveredStationId = null;
 let openModal = null;
@@ -2520,6 +2527,7 @@ function getItemImagePath(key, woodId = 'fichte') {
 
 function getStationSpriteKey(stationId) {
   if (stationId === 'lumberyard') return 'stamm';
+  if (stationId === 'storage') return 'lagerschrank';
   if (BUILDINGS[stationId]) return BUILDINGS[stationId].sprite;
   const info = getMachineInfo(stationId);
   if (info) return info.sprite;
@@ -2676,6 +2684,41 @@ function getTotalFurnitureCount(woodId = null) {
     sum += getTotalPanelFurnitureCount();
   }
   return sum;
+}
+
+function getTotalSuppliesCount() {
+  let sum = 0;
+  for (const sId of SUPPLY_IDS) {
+    sum += getSupplyCount(sId);
+  }
+  return sum;
+}
+
+function getTotalStorageCount() {
+  if (!state || !state.inv) return 0;
+  return (
+    getItemCount('logs') +
+    getItemCount('rough') +
+    getItemCount('dried') +
+    getItemCount('planed') +
+    getItemCount('panels') +
+    getItemCount('panelCuts') +
+    getItemCount('cncParts') +
+    getTotalSuppliesCount() +
+    getTotalPlansCount() +
+    getTotalFurnitureCount() +
+    getItemCount('engraved') +
+    getItemCount('print3d')
+  );
+}
+
+function hasLowSupplyWarning() {
+  return SUPPLY_IDS.some(sId => {
+    const s = SUPPLIES[sId];
+    if (s.forPrinter3d && !isPrinter3dUnlocked()) return false;
+    const thresh = s.lowThreshold != null ? s.lowThreshold : SUPPLY_LOW_THRESHOLD;
+    return getSupplyCount(sId) < thresh;
+  });
 }
 
 function getDisplayFurnitureInfo() {
@@ -3279,7 +3322,24 @@ function removeExactStockItem(key, qty, woodId = 'fichte', lacquered = false) {
   }
 }
 
-function sellStockItem(key, woodId = 'fichte', lacquered = false) {
+function getBulkDirectSalePrice(key, qty, woodId = 'fichte', lacquered = false) {
+  const n = Math.max(1, Math.floor(Number(qty) || 1));
+  const is3d = isPrint3dItem(key);
+  const isPlan = typeof key === 'string' && key.startsWith('plan_');
+  const isPanel = isPanelItem(key);
+  const wId = is3d ? '3d' : (isPlan ? 'plan' : (isPanel ? 'platte' : (WOOD_TYPES[woodId] ? woodId : 'fichte')));
+  if (HANDLES_3D_ELIGIBLE.has(key)) {
+    const h3dUsed = Math.min(n, getHandles3dCount(key, wId));
+    const normalCnt = n - h3dUsed;
+    return (
+      h3dUsed * getDirectSalePrice(key, wId, Boolean(lacquered), true) +
+      normalCnt * getDirectSalePrice(key, wId, Boolean(lacquered), false)
+    );
+  }
+  return n * getDirectSalePrice(key, wId, Boolean(lacquered), false);
+}
+
+function sellStockItem(key, woodId = 'fichte', lacquered = false, qtyToSell = 1) {
   Sound.unlock();
   const is3d = isPrint3dItem(key);
   const isPlan = typeof key === 'string' && key.startsWith('plan_');
@@ -3297,22 +3357,26 @@ function sellStockItem(key, woodId = 'fichte', lacquered = false) {
     return false;
   }
 
-  const useHandles3d = HANDLES_3D_ELIGIBLE.has(key) && getHandles3dCount(key, wId) > 0;
-  const price = getDirectSalePrice(key, wId, Boolean(lacquered), useHandles3d);
-  if (useHandles3d) consumeHandles3d(key, wId, 1);
-  removeExactStockItem(key, 1, wId, Boolean(lacquered));
+  const sellQty = qtyToSell === 'all'
+    ? avail
+    : Math.min(avail, Math.max(1, Math.floor(Number(qtyToSell) || 1)));
+
+  const h3dUsed = HANDLES_3D_ELIGIBLE.has(key) ? Math.min(sellQty, getHandles3dCount(key, wId)) : 0;
+  const price = getBulkDirectSalePrice(key, sellQty, wId, Boolean(lacquered));
+  if (h3dUsed > 0) consumeHandles3d(key, wId, h3dUsed);
+  removeExactStockItem(key, sellQty, wId, Boolean(lacquered));
   state.money += price;
-  state.stats.directSales = (state.stats.directSales || 0) + 1;
+  state.stats.directSales = (state.stats.directSales || 0) + sellQty;
 
-  const itemLabel = formatWoodItemName(key, wId, false) + (lacquered ? ' ✨' : '') + (useHandles3d ? ' 🧩' : '');
+  const itemLabel = formatWoodItemName(key, wId, sellQty > 1) + (lacquered ? ' ✨' : '') + (h3dUsed > 0 ? ' 🧩' : '');
   Sound.coin();
-  spawnCoinAnimation(price, true);
+  spawnCoinAnimation(price, sellQty === 1);
 
-  const hub = getCurrentLayout().hub;
-  if (hub) {
-    addFloatingText(hub.x, hub.y - 84, `+${price} CHF`, '#ffe047', 22);
+  const storageSt = getStation('storage', { ignoreDrag: true }) || getCurrentLayout().hub;
+  if (storageSt) {
+    addFloatingText(storageSt.x, storageSt.y - 96, `+${price} CHF`, '#ffe047', 22);
   }
-  showToast(`💰 Direktverkauf: 1× ${itemLabel} (+${price} CHF)`, 'good');
+  showToast(`💰 Direktverkauf: ${sellQty}× ${itemLabel} (+${price} CHF)`, 'good');
 
   updateHud();
   if (openModal && (openModal.type === 'furniture' || openModal.type === 'orders')) {
@@ -5004,6 +5068,9 @@ function updateStations(dt) {
   if (panelPilePop > 0) {
     panelPilePop = Math.max(0, panelPilePop - dt * 2.2);
   }
+  if (storagePop > 0) {
+    storagePop = Math.max(0, storagePop - dt * 2.6);
+  }
 
   for (const stationId of ALL_JOB_STATION_IDS) {
     const job = state.stationJobs[stationId];
@@ -5827,10 +5894,11 @@ function screenToWorld(clientX, clientY) {
 }
 
 function getHudSlotWorldPos(itemKey) {
-  const slot = document.querySelector(`.inv-slot[data-item="${itemKey}"]`);
-  if (!slot) return { x: WORLD_W * 0.65, y: 70 };
-  const r = slot.getBoundingClientRect();
-  return screenToWorld(r.left + r.width * 0.5, r.top + r.height * 0.5);
+  const storageSt = getStation('storage');
+  if (storageSt) {
+    return { x: storageSt.x, y: storageSt.y - 72 };
+  }
+  return { x: WORLD_W * 0.55, y: WORLD_H * 0.55 };
 }
 
 function drawRoundedRect(x, y, w, h, r) {
@@ -6136,6 +6204,23 @@ function drawStationSprite(stationId, time) {
   const job = state.stationJobs[stationId];
   const anim = upgradeAnims[stationId];
   const dragFx = getStationDragRenderStyle(stationId);
+
+  // --- LAGERSCHRANK (v0.13 – AB START VORHANDEN, VERSCHIEBBAR, OHNE BESCHRIFTUNG) ---
+  if (stationId === 'storage') {
+    const popBoost = storagePop > 0 ? Math.sin(storagePop * Math.PI) * 0.08 : 0;
+    const sc = (1 + popBoost) * dragFx.scaleBoost;
+    drawSpriteAnchored('lagerschrank', st.x, st.y, {
+      scaleX: sc,
+      scaleY: sc,
+      offsetY: dragFx.offsetY,
+      alpha: dragFx.alpha,
+      shadowScale: dragFx.shadowScale,
+      shadowOffsetY: dragFx.shadowOffsetY,
+      shadowAlpha: dragFx.shadowAlpha != null ? dragFx.shadowAlpha : 0.34,
+      tintColor: dragFx.tintColor
+    });
+    return;
+  }
 
   // --- PLATTENLAGER (GEBAUT) ---
   if (stationId === 'panelYard') {
@@ -6587,8 +6672,55 @@ function drawStationOverlays(time) {
     const st = getStation(id);
     if (!st) continue;
 
-    // v0.12: Keine Namensschilder/Labels unter Maschinen & Gebäuden im Canvas –
-    // Fortschrittsbalken, Fertig-Symbole und Hinweis-/Sprechblasen bleiben bestehen.
+    // v0.12/v0.13: Keine Namensschilder/Labels unter Maschinen & Gebäuden im Canvas –
+    // Fortschrittsbalken, Fertig-Symbole, Hinweis-/Sprechblasen und Lagerschrank-Zähler-Badge bleiben bestehen.
+    if (id === 'storage') {
+      const totalItems = getTotalStorageCount();
+      const szSt = getSpriteDrawSize('lagerschrank');
+      const dragFxSt = getStationDragRenderStyle('storage');
+      const lowSup = hasLowSupplyWarning();
+      const badgeTxt = totalItems > 999 ? '999+' : String(totalItems);
+
+      ctx.save();
+      ctx.globalAlpha = dragFxSt.alpha;
+      ctx.font = '900 13px Trebuchet MS, sans-serif';
+      const txtW = ctx.measureText(badgeTxt).width;
+      const bw = Math.max(30, txtW + (lowSup ? 22 : 14));
+      const bh = 22;
+      const bx = st.x + szSt.w * 0.30 * dragFxSt.scaleBoost - bw * 0.5;
+      const by = st.y + dragFxSt.offsetY - szSt.h * szSt.anchorY * dragFxSt.scaleBoost + 4;
+
+      ctx.fillStyle = lowSup ? 'rgba(176, 36, 22, 0.96)' : 'rgba(78, 42, 16, 0.94)';
+      drawRoundedRect(bx - 2, by - 2, bw + 4, bh + 4, 12);
+      ctx.fill();
+
+      const bgGrad = ctx.createLinearGradient(bx, by, bx, by + bh);
+      if (lowSup) {
+        bgGrad.addColorStop(0, '#ffede8');
+        bgGrad.addColorStop(1, '#ffd0c4');
+      } else {
+        bgGrad.addColorStop(0, '#fff9e6');
+        bgGrad.addColorStop(1, '#f3d89c');
+      }
+      ctx.fillStyle = bgGrad;
+      drawRoundedRect(bx, by, bw, bh, 10);
+      ctx.fill();
+
+      ctx.fillStyle = lowSup ? '#9e1508' : '#4a2508';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(badgeTxt, bx + bw * 0.5 - (lowSup ? 4 : 0), by + bh * 0.5 + 0.5);
+
+      if (lowSup) {
+        ctx.fillStyle = '#d92818';
+        ctx.beginPath();
+        ctx.arc(bx + bw - 8, by + bh * 0.5, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      continue;
+    }
+
     const job = state.stationJobs[id];
     if (!job) continue;
 
@@ -6960,32 +7092,6 @@ const elMoneyPill = document.getElementById('money-pill');
 const elLevel = document.getElementById('hud-level');
 const elXpText = document.getElementById('hud-xp-text');
 const elXpFill = document.getElementById('hud-xp-fill');
-const elInvLogs = document.getElementById('inv-logs');
-const elInvRough = document.getElementById('inv-rough');
-const elInvDried = document.getElementById('inv-dried');
-const elInvPlaned = document.getElementById('inv-planed');
-const elInvPanels = document.getElementById('inv-panels');
-const elInvPanelCuts = document.getElementById('inv-panelCuts');
-const elInvCncParts = document.getElementById('inv-cncParts');
-const elSlotPanels = document.getElementById('inv-slot-panels');
-const elSlotPanelCuts = document.getElementById('inv-slot-panelCuts');
-const elSlotCncParts = document.getElementById('inv-slot-cncParts');
-const elInvLeim = document.getElementById('inv-leim');
-const elInvSchrauben = document.getElementById('inv-schrauben');
-const elInvDuebel = document.getElementById('inv-duebel');
-const elInvFilament = document.getElementById('inv-filament');
-const elSlotLeim = document.getElementById('inv-slot-leim');
-const elSlotSchrauben = document.getElementById('inv-slot-schrauben');
-const elSlotDuebel = document.getElementById('inv-slot-duebel');
-const elSlotFilament = document.getElementById('inv-slot-filament');
-const elInvPlans = document.getElementById('inv-plans');
-const elSlotPlans = document.getElementById('inv-slot-plans');
-const elInvEngraved = document.getElementById('inv-engraved');
-const elSlotEngraved = document.getElementById('inv-slot-engraved');
-const elInvDotsEngraved = document.getElementById('inv-dots-engraved');
-const elInvPrint3d = document.getElementById('inv-print3d');
-const elSlotPrint3d = document.getElementById('inv-slot-print3d');
-const elInvImgFurniture = document.getElementById('inv-img-furniture');
 const elTransitBar = document.getElementById('transit-bar');
 const elBtnTransitIncoming = document.getElementById('btn-transit-incoming');
 const elTransitIncomingTitle = document.getElementById('transit-incoming-title');
@@ -6993,17 +7099,6 @@ const elTransitIncomingSub = document.getElementById('transit-incoming-sub');
 const elBtnTransitOutgoing = document.getElementById('btn-transit-outgoing');
 const elTransitOutgoingTitle = document.getElementById('transit-outgoing-title');
 const elTransitOutgoingSub = document.getElementById('transit-outgoing-sub');
-const elInventoryBar = document.getElementById('inventory-bar');
-const elInvFurniture = document.getElementById('inv-furniture');
-const elInvDotsLogs = document.getElementById('inv-dots-logs');
-const elInvDotsRough = document.getElementById('inv-dots-rough');
-const elInvDotsDried = document.getElementById('inv-dots-dried');
-const elInvDotsPlaned = document.getElementById('inv-dots-planed');
-const elInvDotsFurniture = document.getElementById('inv-dots-furniture');
-const elInvImgLogs = document.getElementById('inv-img-logs');
-const elInvImgRough = document.getElementById('inv-img-rough');
-const elInvImgDried = document.getElementById('inv-img-dried');
-const elInvImgPlaned = document.getElementById('inv-img-planed');
 const elBadgeOrders = document.getElementById('badge-orders');
 const elOrdersSub = document.getElementById('btn-orders-sub');
 const elBadgeShop = document.getElementById('badge-shop');
@@ -7113,29 +7208,6 @@ function toggleSoundSetting() {
   }
 }
 
-function renderHudWoodDots(container, countsByWood) {
-  if (!container) return;
-  const visibleWoods = WOOD_IDS.filter(wId => isWoodUnlocked(wId) || (countsByWood[wId] || 0) > 0);
-  container.innerHTML = visibleWoods.map(wId => {
-    const cnt = countsByWood[wId] || 0;
-    const wInfo = WOOD_TYPES[wId];
-    return `<span class="wood-dot-item ${cnt === 0 ? 'zero' : ''}" title="${wInfo.name}: ${cnt}"><i class="wood-dot wood-${wId}"></i>${cnt}</span>`;
-  }).join('');
-}
-
-function pickDominantWood(countsByWood) {
-  let best = 'fichte';
-  let bestCnt = 0;
-  for (const wId of WOOD_IDS) {
-    const c = countsByWood[wId] || 0;
-    if (c > bestCnt) {
-      bestCnt = c;
-      best = wId;
-    }
-  }
-  return best;
-}
-
 function updateHud() {
   if (elHudShopName) {
     elHudShopName.textContent = sanitizeShopName(state && state.shopName, 'Meine Schreinerei');
@@ -7150,100 +7222,6 @@ function updateHud() {
   const pct = Math.min(100, Math.round((curXp / span) * 100));
   elXpText.textContent = `${curXp} / ${span} XP`;
   elXpFill.style.width = `${pct}%`;
-
-  const furnByWood = {
-    fichte: getTotalFurnitureCount('fichte'),
-    eiche: getTotalFurnitureCount('eiche'),
-    nuss: getTotalFurnitureCount('nuss')
-  };
-
-  elInvLogs.textContent = getItemCount('logs');
-  elInvRough.textContent = getItemCount('rough');
-  elInvDried.textContent = getItemCount('dried');
-  elInvPlaned.textContent = getItemCount('planed');
-  elInvFurniture.textContent = getTotalFurnitureCount();
-
-  const panelCount = getItemCount('panels');
-  const cutCount = getItemCount('panelCuts');
-  const cncCount = getItemCount('cncParts');
-  const panelFurnCount = getTotalPanelFurnitureCount();
-  const totalLacq = getTotalLacqueredCount();
-  const showPanelSlots =
-    state.buildings.panelYard ||
-    state.buildings.panelSaw ||
-    panelCount > 0 ||
-    cutCount > 0 ||
-    cncCount > 0 ||
-    panelFurnCount > 0;
-
-  if (elInvPanels) elInvPanels.textContent = panelCount;
-  if (elInvPanelCuts) elInvPanelCuts.textContent = cutCount;
-  if (elInvCncParts) elInvCncParts.textContent = cncCount;
-  if (elSlotPanels) elSlotPanels.classList.toggle('hidden', !showPanelSlots);
-  if (elSlotPanelCuts) elSlotPanelCuts.classList.toggle('hidden', !showPanelSlots);
-  if (elSlotCncParts) elSlotCncParts.classList.toggle('hidden', !showPanelSlots);
-  if (elInventoryBar) elInventoryBar.classList.toggle('has-panels', showPanelSlots);
-
-  renderHudWoodDots(elInvDotsLogs, state.inv.logs);
-  renderHudWoodDots(elInvDotsRough, state.inv.rough);
-  renderHudWoodDots(elInvDotsDried, state.inv.dried);
-  renderHudWoodDots(elInvDotsPlaned, state.inv.planed);
-  renderHudWoodDots(elInvDotsFurniture, furnByWood);
-  if (elInvDotsFurniture) {
-    if (panelFurnCount > 0) {
-      elInvDotsFurniture.innerHTML += `<span class="wood-dot-item" title="Plattenmöbel: ${panelFurnCount}"><i class="wood-dot wood-platte"></i>${panelFurnCount}</span>`;
-    }
-    if (totalLacq > 0) {
-      elInvDotsFurniture.innerHTML += `<span class="hud-lacquer-chip" title="Lackierte Massivholzmöbel: ${totalLacq}">✨${totalLacq}</span>`;
-    }
-  }
-
-  // Kleinmaterial-Bestand oben (rot blinkend, wenn niedrig)
-  const leimCnt = getSupplyCount('leim');
-  const schrCnt = getSupplyCount('schrauben');
-  const duebCnt = getSupplyCount('duebel');
-  const filCnt = getSupplyCount('filament');
-  if (elInvLeim) elInvLeim.textContent = leimCnt;
-  if (elInvSchrauben) elInvSchrauben.textContent = schrCnt;
-  if (elInvDuebel) elInvDuebel.textContent = duebCnt;
-  if (elInvFilament) elInvFilament.textContent = filCnt;
-  if (elSlotLeim) elSlotLeim.classList.toggle('low-stock', leimCnt < SUPPLY_LOW_THRESHOLD);
-  if (elSlotSchrauben) elSlotSchrauben.classList.toggle('low-stock', schrCnt < SUPPLY_LOW_THRESHOLD);
-  if (elSlotDuebel) elSlotDuebel.classList.toggle('low-stock', duebCnt < SUPPLY_LOW_THRESHOLD);
-
-  // v0.11: Pläne, Gravierte Produkte, 3D-Waren & Filament im HUD
-  const plansTotal = getTotalPlansCount();
-  const engravedTotal = getItemCount('engraved');
-  const print3dTotal = getItemCount('print3d');
-  const showPlansSlot = isDraftingUnlocked() || plansTotal > 0;
-  const showEngravedSlot = isLaserUnlocked() || engravedTotal > 0;
-  const showPrint3dSlot = isPrinter3dUnlocked() || print3dTotal > 0;
-  const showFilamentSlot = isPrinter3dUnlocked() || filCnt > 0;
-
-  if (elInvPlans) elInvPlans.textContent = plansTotal;
-  if (elSlotPlans) elSlotPlans.classList.toggle('hidden', !showPlansSlot);
-
-  if (elInvEngraved) elInvEngraved.textContent = engravedTotal;
-  if (elSlotEngraved) elSlotEngraved.classList.toggle('hidden', !showEngravedSlot);
-  if (elInvDotsEngraved) renderHudWoodDots(elInvDotsEngraved, state.inv.engraved || createWoodStock());
-
-  if (elInvPrint3d) elInvPrint3d.textContent = print3dTotal;
-  if (elSlotPrint3d) elSlotPrint3d.classList.toggle('hidden', !showPrint3dSlot);
-
-  if (elSlotFilament) {
-    elSlotFilament.classList.toggle('hidden', !showFilamentSlot);
-    elSlotFilament.classList.toggle('low-stock', isPrinter3dUnlocked() && filCnt < SUPPLIES.filament.lowThreshold);
-  }
-
-  // Passende Stamm-, Bretter- & Möbel-Icons je nach Bestand
-  if (elInvImgLogs) elInvImgLogs.src = ASSET_FILES[WOOD_TYPES[pickDominantWood(state.inv.logs)].logSprite];
-  if (elInvImgRough) elInvImgRough.src = ASSET_FILES[WOOD_TYPES[pickDominantWood(state.inv.rough)].boardSprite];
-  if (elInvImgDried) elInvImgDried.src = ASSET_FILES[WOOD_TYPES[pickDominantWood(state.inv.dried)].boardSprite];
-  if (elInvImgPlaned) elInvImgPlaned.src = ASSET_FILES[WOOD_TYPES[pickDominantWood(state.inv.planed)].boardSprite];
-  if (elInvImgFurniture) {
-    const dispF = getDisplayFurnitureInfo();
-    elInvImgFurniture.src = ASSET_FILES[dispF ? dispF.spriteKey : 'moebel_hocker'];
-  }
 
   if (elBtnBuyLogSub) {
     if (state.workshopLevel >= 3) elBtnBuyLogSub.textContent = '3 Holzarten';
@@ -7387,12 +7365,8 @@ function updateLiveTransitDom() {
 }
 
 function flashInventorySlot(itemKey) {
-  const slot = document.querySelector(`.inv-slot[data-item="${itemKey}"]`);
-  if (!slot) return;
-  slot.classList.remove('flash');
-  void slot.offsetWidth;
-  slot.classList.add('flash');
-  setTimeout(() => slot.classList.remove('flash'), 380);
+  // v0.13: Lagerschrank in der Werkstatt kurz aufpoppen lassen
+  storagePop = 1.0;
 }
 
 function showToast(message, variant = '', durationMs = 3000) {
@@ -7446,6 +7420,7 @@ function spawnCoinAnimation(amount, compact = false) {
 // MODALE POP-UPS (MIT PASSENDEN BILDERN AUS assets/)
 // ==========================================================================
 const elBackdrop = document.getElementById('modal-backdrop');
+const elModalPanel = document.getElementById('modal-panel');
 const elModalTitle = document.getElementById('modal-title');
 const elModalSub = document.getElementById('modal-subtitle');
 const elModalBody = document.getElementById('modal-body');
@@ -7480,6 +7455,10 @@ function safeRefreshOpenModal(allowedTypes = null) {
 }
 
 function openStationModal(stationId, tab = null) {
+  if (stationId === 'storage') {
+    openNamedModal('furniture');
+    return;
+  }
   if (!isStationBuilt(stationId)) {
     const scrollTarget = BUILDINGS[stationId] ? 'shop-section-buildings' : 'shop-section-machines';
     openNamedModal('shop', { scrollToId: scrollTarget });
@@ -7528,6 +7507,9 @@ function closeModal() {
 
 function renderModal() {
   if (!openModal) return;
+  if (elModalPanel) {
+    elModalPanel.classList.toggle('modal-storage', openModal.type === 'furniture');
+  }
   elModalBody.innerHTML = '';
 
   if (openModal.type === 'station') {
@@ -9835,438 +9817,436 @@ function renderHireModal() {
 }
 
 function renderFurnitureStockModal() {
-  elModalTitle.textContent = 'Lager & Direktverkauf';
-  elModalSub.textContent = 'Verkaufe fertige Möbel oder Holz direkt an Laufkundschaft (60 % des Auftragspreises, sofort ohne Lieferfahrt).';
+  elModalTitle.textContent = 'Lagerschrank';
+  elModalSub.textContent = 'Alle Waren nach Kategorie · Verkaufbare Waren sofort für 60 % an Laufkundschaft verkaufen.';
 
   const orderedMap = getOrderedQtyMap();
 
-  const saleBanner = document.createElement('div');
-  saleBanner.className = 'direct-sale-banner';
-  saleBanner.innerHTML = `
-    <span>🏪</span>
-    <span><strong>Laufkundschaft-Direktverkauf:</strong> Jede vorrätige Ware lässt sich sofort für <strong>60 %</strong> des Auftragspreises verkaufen – ganz ohne Lieferwagen!</span>
-  `;
-  elModalBody.appendChild(saleBanner);
+  // Alle 10 Lager-Kategorien gemäss v0.13 zusammenstellen (leere Einträge & leere Kategorien werden ausgeblendet)
+  const categories = [];
 
-  // ------------------------------------------------------------------------
-  // 1. MASSIVHOLZMÖBEL (MIT DIREKTVERKAUF PRO HOLZART & LACKIERUNG)
-  // ------------------------------------------------------------------------
-  const massivHeader = document.createElement('div');
-  massivHeader.className = 'shop-section-header';
-  massivHeader.innerHTML = `
-    <h3 class="shop-section-title">Massivholzmöbel</h3>
-    <span class="lacquer-badge">✨ Lackiert: ${getTotalLacqueredCount()}</span>
-  `;
-  elModalBody.appendChild(massivHeader);
+  // 1. Rohholz (Stämme)
+  const rawLogRows = [];
+  for (const wId of WOOD_IDS) {
+    const qty = getItemCount('logs', wId);
+    if (qty > 0) {
+      rawLogRows.push({
+        key: 'logs',
+        wood: wId,
+        qty,
+        name: formatWoodItemName('logs', wId, false),
+        imgPath: getItemImagePath('logs', wId),
+        sellable: true,
+        unitPrice: getDirectSalePrice('logs', wId, false),
+        allPrice: getBulkDirectSalePrice('logs', qty, wId, false)
+      });
+    }
+  }
+  if (rawLogRows.length > 0) {
+    categories.push({ id: 'logs', title: 'Rohholz (Stämme)', icon: '🪵', rows: rawLogRows });
+  }
 
-  const massivStockRows = [];
+  // 2. Klotzbretter
+  const roughRows = [];
+  for (const wId of WOOD_IDS) {
+    const qty = getItemCount('rough', wId);
+    if (qty > 0) {
+      roughRows.push({
+        key: 'rough',
+        wood: wId,
+        qty,
+        name: formatWoodItemName('rough', wId, false),
+        imgPath: getItemImagePath('rough', wId),
+        sellable: true,
+        unitPrice: getDirectSalePrice('rough', wId, false),
+        allPrice: getBulkDirectSalePrice('rough', qty, wId, false)
+      });
+    }
+  }
+  if (roughRows.length > 0) {
+    categories.push({ id: 'rough', title: 'Klotzbretter', icon: '🪚', rows: roughRows });
+  }
+
+  // 3. Trockene Bretter
+  const driedRows = [];
+  for (const wId of WOOD_IDS) {
+    const qty = getItemCount('dried', wId);
+    if (qty > 0) {
+      driedRows.push({
+        key: 'dried',
+        wood: wId,
+        qty,
+        name: formatWoodItemName('dried', wId, false),
+        imgPath: getItemImagePath('dried', wId),
+        sellable: true,
+        unitPrice: getDirectSalePrice('dried', wId, false),
+        allPrice: getBulkDirectSalePrice('dried', qty, wId, false)
+      });
+    }
+  }
+  if (driedRows.length > 0) {
+    categories.push({ id: 'dried', title: 'Trockene Bretter', icon: '☀️', rows: driedRows });
+  }
+
+  // 4. Gehobelte Bretter
+  const planedRows = [];
+  for (const wId of WOOD_IDS) {
+    const qty = getItemCount('planed', wId);
+    if (qty > 0) {
+      planedRows.push({
+        key: 'planed',
+        wood: wId,
+        qty,
+        name: formatWoodItemName('planed', wId, false),
+        imgPath: getItemImagePath('planed', wId),
+        sellable: true,
+        unitPrice: getDirectSalePrice('planed', wId, false),
+        allPrice: getBulkDirectSalePrice('planed', qty, wId, false)
+      });
+    }
+  }
+  if (planedRows.length > 0) {
+    categories.push({ id: 'planed', title: 'Gehobelte Bretter', icon: '✦', rows: planedRows });
+  }
+
+  // 5. Platten (Plattenpakete, Zuschnitte, CNC-Teile)
+  const panelRows = [];
+  for (const key of ['panels', 'panelCuts', 'cncParts']) {
+    const qty = getItemCount(key);
+    if (qty > 0) {
+      panelRows.push({
+        key,
+        wood: 'platte',
+        qty,
+        name: ITEM_LABELS[key] || key,
+        imgPath: getItemImagePath(key, 'platte'),
+        sellable: true,
+        unitPrice: getDirectSalePrice(key, 'platte', false),
+        allPrice: getBulkDirectSalePrice(key, qty, 'platte', false)
+      });
+    }
+  }
+  if (panelRows.length > 0) {
+    categories.push({ id: 'panels', title: 'Platten', icon: '🧱', rows: panelRows });
+  }
+
+  // 6. Kleinmaterial (Leim, Schrauben, Dübel, Filament)
+  const supplyRows = [];
+  for (const sId of SUPPLY_IDS) {
+    const s = SUPPLIES[sId];
+    const qty = getSupplyCount(sId);
+    if (qty > 0) {
+      const thresh = s.lowThreshold != null ? s.lowThreshold : SUPPLY_LOW_THRESHOLD;
+      const isLow = s.forPrinter3d ? (isPrinter3dUnlocked() && qty < thresh) : (qty < thresh);
+      supplyRows.push({
+        key: sId,
+        wood: null,
+        isSupply: true,
+        isLow,
+        unitLabel: s.shortUnit,
+        qty,
+        name: s.name,
+        imgPath: ASSET_FILES[s.sprite],
+        sellable: false,
+        subLabel: s.forPrinter3d ? '3D-Material (Shop)' : 'Kleinmaterial (Shop)'
+      });
+    }
+  }
+  if (supplyRows.length > 0) {
+    categories.push({ id: 'supplies', title: 'Kleinmaterial', icon: '🔩', rows: supplyRows });
+  }
+
+  // 7. Pläne
+  const planRows = [];
+  for (const p of PLAN_TYPES) {
+    const qty = getPlanCount(p.id);
+    if (qty > 0) {
+      const pKey = `plan_${p.id}`;
+      planRows.push({
+        key: pKey,
+        wood: 'plan',
+        qty,
+        name: p.name,
+        imgPath: ASSET_FILES.ware_plan,
+        sellable: true,
+        unitPrice: getDirectSalePrice(pKey, 'plan', false),
+        allPrice: getBulkDirectSalePrice(pKey, qty, 'plan', false)
+      });
+    }
+  }
+  if (planRows.length > 0) {
+    categories.push({ id: 'plans', title: 'Pläne', icon: '📐', rows: planRows });
+  }
+
+  // 8. Möbel (Massivholzmöbel normal & lackiert + Plattenmöbel)
+  const furnitureRows = [];
   for (const f of FURNITURE) {
     for (const wId of WOOD_IDS) {
       const qUn = getUnlacqueredFurnitureCount(f.id, wId);
       const qLa = getLacqueredFurnitureCount(f.id, wId);
       const orderedQty = orderedMap.get(`${f.id}::${wId}`) || 0;
       const hasSurplus = (qUn + qLa) > orderedQty;
+      const h3dCnt = HANDLES_3D_ELIGIBLE.has(f.id) ? getHandles3dCount(f.id, wId) : 0;
       if (qUn > 0) {
-        massivStockRows.push({
+        furnitureRows.push({
           key: f.id,
           wood: wId,
           qty: qUn,
           lacquered: false,
-          sprite: f.sprite,
-          title: formatWoodItemName(f.id, wId, false),
-          noOrder: hasSurplus
+          handles3dCnt: h3dCnt,
+          noOrder: hasSurplus,
+          name: formatWoodItemName(f.id, wId, false),
+          imgPath: ASSET_FILES[f.sprite],
+          sellable: true,
+          unitPrice: getDirectSalePrice(f.id, wId, false, h3dCnt > 0),
+          allPrice: getBulkDirectSalePrice(f.id, qUn, wId, false)
         });
       }
       if (qLa > 0) {
-        massivStockRows.push({
+        furnitureRows.push({
           key: f.id,
           wood: wId,
           qty: qLa,
           lacquered: true,
-          sprite: f.sprite,
-          title: formatWoodItemName(f.id, wId, false),
-          noOrder: hasSurplus
+          handles3dCnt: h3dCnt,
+          noOrder: hasSurplus,
+          name: formatWoodItemName(f.id, wId, false),
+          imgPath: ASSET_FILES[f.sprite],
+          sellable: true,
+          unitPrice: getDirectSalePrice(f.id, wId, true, h3dCnt > 0),
+          allPrice: getBulkDirectSalePrice(f.id, qLa, wId, true)
         });
       }
     }
   }
-
-  if (massivStockRows.length > 0) {
-    const stockList = document.createElement('div');
-    stockList.className = 'stock-sell-list';
-
-    for (const item of massivStockRows) {
-      const h3dCnt = HANDLES_3D_ELIGIBLE.has(item.key) ? getHandles3dCount(item.key, item.wood) : 0;
-      const price = getDirectSalePrice(item.key, item.wood, item.lacquered, h3dCnt > 0);
-      const row = document.createElement('div');
-      row.className = `stock-sell-row ${item.noOrder ? 'no-order' : ''}`;
-      row.innerHTML = `
-        <div class="stock-sell-main">
-          <span class="req-thumb-wrap">
-            <img src="${ASSET_FILES[item.sprite]}" class="req-thumb ${item.lacquered ? 'lacquer-shimmer' : ''}" alt="${item.title}">
-            <i class="req-wood-dot wood-${item.wood}" aria-hidden="true"></i>
-          </span>
-          <div class="stock-sell-info">
-            <div class="stock-sell-title">
-              <strong>${item.qty}× ${item.title}</strong>
-              ${item.lacquered ? '<span class="lacquer-badge">✨ lackiert</span>' : ''}
-              ${h3dCnt > 0 ? `<span class="handles3d-badge">🧩 ${h3dCnt}× 3D-Griffe</span>` : ''}
-              ${item.noOrder ? '<span class="no-order-chip">ohne Auftrag</span>' : ''}
-            </div>
-            <div class="stock-sell-sub">${renderWoodBadgeHtml(item.wood)} · Direktverkauf (60 %)</div>
-          </div>
-        </div>
-      `;
-
-      const sellBtn = document.createElement('button');
-      sellBtn.type = 'button';
-      sellBtn.className = 'stock-sell-btn';
-      sellBtn.textContent = `💰 Verkaufen (+${price} CHF)`;
-      sellBtn.addEventListener('click', () => sellStockItem(item.key, item.wood, item.lacquered));
-      row.appendChild(sellBtn);
-      stockList.appendChild(row);
-    }
-    elModalBody.appendChild(stockList);
-  } else {
-    const emptyBox = document.createElement('div');
-    emptyBox.className = 'bauplatz-notice';
-    emptyBox.innerHTML = '<span>🪑</span><span>Aktuell keine fertigen Massivholzmöbel im Lager.</span>';
-    elModalBody.appendChild(emptyBox);
-  }
-
-  // ------------------------------------------------------------------------
-  // 2. PLATTENMÖBEL (AB WERKSTATTSTUFE 2 ODER BEI BESTAND)
-  // ------------------------------------------------------------------------
-  if (state.workshopLevel >= 2 || getTotalPanelFurnitureCount() > 0) {
-    const pfHeader = document.createElement('div');
-    pfHeader.className = 'shop-section-header';
-    pfHeader.innerHTML = `
-      <h3 class="shop-section-title">Plattenmöbel (CNC &amp; Zusammenbau)</h3>
-      <span class="wood-badge wood-badge-platte"><i class="wood-dot wood-platte"></i>${getTotalPanelFurnitureCount()} Stück</span>
-    `;
-    elModalBody.appendChild(pfHeader);
-
-    const pfList = document.createElement('div');
-    pfList.className = 'stock-sell-list';
-    for (const pf of PANEL_FURNITURE) {
-      const q = getItemCount(pf.id);
+  for (const pf of PANEL_FURNITURE) {
+    const qty = getItemCount(pf.id);
+    if (qty > 0) {
       const orderedQty = orderedMap.get(`${pf.id}::platte`) || 0;
-      const noOrder = q > orderedQty;
-      const price = getDirectSalePrice(pf.id, 'platte', false);
-      const row = document.createElement('div');
-      row.className = `stock-sell-row ${q > 0 ? (noOrder ? 'no-order' : '') : 'empty-stock'}`;
-      row.innerHTML = `
-        <div class="stock-sell-main">
-          <span class="req-thumb-wrap">
-            <img src="${ASSET_FILES[pf.sprite]}" class="req-thumb" alt="${pf.name}">
-            <i class="req-wood-dot wood-platte" aria-hidden="true"></i>
-          </span>
-          <div class="stock-sell-info">
-            <div class="stock-sell-title">
-              <strong>${q}× ${pf.name}</strong>
-              ${state.level < pf.reqLevel ? `<span class="card-badge lock">ab Stufe ${pf.reqLevel}</span>` : ''}
-              ${noOrder ? '<span class="no-order-chip">ohne Auftrag</span>' : ''}
-            </div>
-            <div class="stock-sell-sub">${renderWoodBadgeHtml('platte')}</div>
-          </div>
-        </div>
-      `;
-      if (q > 0) {
-        const sellBtn = document.createElement('button');
-        sellBtn.type = 'button';
-        sellBtn.className = 'stock-sell-btn';
-        sellBtn.textContent = `💰 Verkaufen (+${price} CHF)`;
-        sellBtn.addEventListener('click', () => sellStockItem(pf.id, 'platte', false));
-        row.appendChild(sellBtn);
-      } else {
-        const zeroBadge = document.createElement('span');
-        zeroBadge.className = 'card-badge lock';
-        zeroBadge.textContent = '0 im Lager';
-        row.appendChild(zeroBadge);
-      }
-      pfList.appendChild(row);
-    }
-    elModalBody.appendChild(pfList);
-  }
-
-  // ------------------------------------------------------------------------
-  // 2b. GRAVIERTE PRODUKTE & 3D-DRUCKWAREN (v0.11 – MIT DIREKTVERKAUF 60 %)
-  // ------------------------------------------------------------------------
-  const engravedTotalStock = getItemCount('engraved');
-  const print3dTotalStock = getItemCount('print3d');
-  if (isLaserUnlocked() || isPrinter3dUnlocked() || engravedTotalStock > 0 || print3dTotalStock > 0) {
-    const specHeader = document.createElement('div');
-    specHeader.className = 'shop-section-header';
-    specHeader.innerHTML = `
-      <h3 class="shop-section-title">Gravierte Produkte &amp; 3D-Druckwaren</h3>
-      <span class="card-badge">${engravedTotalStock + print3dTotalStock} Stück</span>
-    `;
-    elModalBody.appendChild(specHeader);
-
-    const specRows = [];
-    for (const wId of WOOD_IDS) {
-      const q = getItemCount('engraved', wId);
-      if (q > 0) {
-        const orderedQty = orderedMap.get(`engraved::${wId}`) || 0;
-        specRows.push({
-          key: 'engraved',
-          wood: wId,
-          qty: q,
-          title: formatWoodItemName('engraved', wId, false),
-          imgPath: ASSET_FILES.ware_graviert,
-          noOrder: q > orderedQty
-        });
-      }
-    }
-    if (print3dTotalStock > 0) {
-      const ordered3d = orderedMap.get('print3d::3d') || 0;
-      specRows.push({
-        key: 'print3d',
-        wood: '3d',
-        qty: print3dTotalStock,
-        title: '3D-Druckwaren (Griffe, Figuren, Haken)',
-        imgPath: ASSET_FILES.ware_3d,
-        noOrder: print3dTotalStock > ordered3d
+      furnitureRows.push({
+        key: pf.id,
+        wood: 'platte',
+        qty,
+        lacquered: false,
+        noOrder: qty > orderedQty,
+        name: pf.name,
+        imgPath: ASSET_FILES[pf.sprite],
+        sellable: true,
+        unitPrice: getDirectSalePrice(pf.id, 'platte', false),
+        allPrice: getBulkDirectSalePrice(pf.id, qty, 'platte', false)
       });
     }
+  }
+  if (furnitureRows.length > 0) {
+    categories.push({ id: 'furniture', title: 'Möbel', icon: '🪑', rows: furnitureRows });
+  }
 
-    if (specRows.length > 0) {
-      const specList = document.createElement('div');
-      specList.className = 'stock-sell-list';
-      for (const item of specRows) {
-        const price = getDirectSalePrice(item.key, item.wood, false);
+  // 9. Gravierte Produkte
+  const engravedRows = [];
+  for (const wId of WOOD_IDS) {
+    const qty = getItemCount('engraved', wId);
+    if (qty > 0) {
+      const orderedQty = orderedMap.get(`engraved::${wId}`) || 0;
+      engravedRows.push({
+        key: 'engraved',
+        wood: wId,
+        qty,
+        noOrder: qty > orderedQty,
+        name: formatWoodItemName('engraved', wId, false),
+        imgPath: ASSET_FILES.ware_graviert,
+        sellable: true,
+        unitPrice: getDirectSalePrice('engraved', wId, false),
+        allPrice: getBulkDirectSalePrice('engraved', qty, wId, false)
+      });
+    }
+  }
+  if (engravedRows.length > 0) {
+    categories.push({ id: 'engraved', title: 'Gravierte Produkte', icon: '🔴', rows: engravedRows });
+  }
+
+  // 10. 3D-Druckwaren
+  const print3dRows = [];
+  const print3dQty = getItemCount('print3d');
+  if (print3dQty > 0) {
+    const ordered3d = orderedMap.get('print3d::3d') || 0;
+    print3dRows.push({
+      key: 'print3d',
+      wood: '3d',
+      qty: print3dQty,
+      noOrder: print3dQty > ordered3d,
+      name: '3D-Druckwaren (Griffe, Figuren, Haken)',
+      imgPath: ASSET_FILES.ware_3d,
+      sellable: true,
+      unitPrice: getDirectSalePrice('print3d', '3d', false),
+      allPrice: getBulkDirectSalePrice('print3d', print3dQty, '3d', false)
+    });
+  }
+  if (print3dRows.length > 0) {
+    categories.push({ id: 'print3d', title: '3D-Druckwaren', icon: '🧩', rows: print3dRows });
+  }
+
+  // Gesamtzahl & Gesamt-Verkaufswert berechnen
+  let totalCount = 0;
+  let totalSaleValue = 0;
+  for (const cat of categories) {
+    for (const r of cat.rows) {
+      totalCount += r.qty;
+      if (r.sellable) totalSaleValue += r.allPrice;
+    }
+  }
+
+  // Kopfleiste mit Gesamtzahl & Lagerschrank-Bild
+  const summaryBar = document.createElement('div');
+  summaryBar.className = 'storage-summary-bar';
+  summaryBar.innerHTML = `
+    <div class="storage-summary-left">
+      <img src="${ASSET_FILES.lagerschrank}" class="storage-summary-img" alt="Lagerschrank">
+      <div class="storage-summary-stats">
+        <div class="storage-summary-main">
+          <strong>Gesamtanzahl: ${totalCount} ${totalCount === 1 ? 'Stück' : 'Stück'}</strong>
+          <span class="storage-cap-chip">Unbegrenzt</span>
+        </div>
+        <div class="storage-summary-sub">
+          ${totalSaleValue > 0
+            ? `Direktverkaufswert (60 %): <strong>${totalSaleValue} CHF</strong> · sofort ohne Lieferfahrt`
+            : 'Direktverkauf (60 %) ohne Lieferfahrt für alle verkaufbaren Waren'}
+        </div>
+      </div>
+    </div>
+  `;
+  elModalBody.appendChild(summaryBar);
+
+  // Wenn das gesamte Lager leer ist
+  if (categories.length === 0) {
+    const emptyBox = document.createElement('div');
+    emptyBox.className = 'storage-empty-state';
+    emptyBox.innerHTML = `
+      <img src="${ASSET_FILES.lagerschrank}" class="storage-empty-img" alt="">
+      <div class="storage-empty-title">Das Lager ist leer</div>
+      <div class="storage-empty-sub">Kaufe Stämme, Platten oder Material ein und stelle neue Waren in der Werkstatt her.</div>
+    `;
+    elModalBody.appendChild(emptyBox);
+  } else {
+    for (const cat of categories) {
+      const catTotal = cat.rows.reduce((sum, r) => sum + r.qty, 0);
+
+      const section = document.createElement('section');
+      section.className = 'storage-category';
+
+      const header = document.createElement('div');
+      header.className = 'shop-section-header storage-cat-header';
+      header.innerHTML = `
+        <h3 class="shop-section-title">${cat.icon} ${cat.title}</h3>
+        <span class="storage-cat-count">${catTotal} Stk.</span>
+      `;
+      section.appendChild(header);
+
+      const list = document.createElement('div');
+      list.className = 'storage-item-list';
+
+      for (const item of cat.rows) {
         const row = document.createElement('div');
-        row.className = `stock-sell-row ${item.noOrder ? 'no-order' : ''}`;
+        row.className = `storage-item-row ${item.noOrder ? 'no-order' : ''} ${item.isLow ? 'is-low' : ''}`;
+
+        const woodBadge = item.wood
+          ? renderWoodBadgeHtml(item.wood)
+          : `<span class="wood-badge storage-mat-badge">${item.subLabel || 'Material'}</span>`;
+
+        const valueLine = item.sellable
+          ? `<span class="storage-value-text">Verkaufswert: <strong>${item.unitPrice} CHF</strong> / Stk.${item.qty > 1 ? ` · Alle: <strong>${item.allPrice} CHF</strong>` : ''}</span>`
+          : `<span class="storage-value-text storage-value-mat">${item.isLow ? '⚠️ Niedriger Bestand – im Shop nachbestellen' : 'Verbrauchsmaterial (nicht verkaufbar)'}</span>`;
+
+        const qtyDisplay = item.unitLabel ? `${item.qty} <small>${item.unitLabel}</small>` : `${item.qty}×`;
+
         row.innerHTML = `
-          <div class="stock-sell-main">
-            <span class="req-thumb-wrap">
-              <img src="${item.imgPath}" class="req-thumb" alt="${item.title}">
-              <i class="req-wood-dot wood-${item.wood}" aria-hidden="true"></i>
+          <div class="storage-item-main">
+            <span class="storage-thumb-wrap">
+              <img src="${item.imgPath}" class="storage-thumb ${item.lacquered ? 'lacquer-shimmer' : ''}" alt="${escapeHtml(item.name)}">
+              ${item.wood ? `<i class="req-wood-dot wood-${item.wood}" aria-hidden="true"></i>` : ''}
             </span>
-            <div class="stock-sell-info">
-              <div class="stock-sell-title">
-                <strong>${item.qty}× ${item.title}</strong>
+            <div class="storage-item-info">
+              <div class="storage-item-title">
+                <strong>${escapeHtml(item.name)}</strong>
+                ${item.lacquered ? '<span class="lacquer-badge">✨ lackiert</span>' : ''}
+                ${item.handles3dCnt > 0 ? `<span class="handles3d-badge">🧩 ${item.handles3dCnt}× 3D-Griffe</span>` : ''}
                 ${item.noOrder ? '<span class="no-order-chip">ohne Auftrag</span>' : ''}
+                ${item.isLow ? '<span class="storage-low-chip">Niedrig!</span>' : ''}
               </div>
-              <div class="stock-sell-sub">${renderWoodBadgeHtml(item.wood)} · Direktverkauf (60 %)</div>
+              <div class="storage-item-meta">
+                ${woodBadge}
+                ${valueLine}
+              </div>
             </div>
+          </div>
+          <div class="storage-item-right">
+            <div class="storage-qty-badge" aria-label="Menge ${item.qty}">${qtyDisplay}</div>
           </div>
         `;
-        const sellBtn = document.createElement('button');
-        sellBtn.type = 'button';
-        sellBtn.className = 'stock-sell-btn';
-        sellBtn.textContent = `💰 Verkaufen (+${price} CHF)`;
-        sellBtn.addEventListener('click', () => sellStockItem(item.key, item.wood, false));
-        row.appendChild(sellBtn);
-        specList.appendChild(row);
+
+        const rightCol = row.querySelector('.storage-item-right');
+        if (item.sellable) {
+          const actions = document.createElement('div');
+          actions.className = 'storage-sell-actions';
+
+          if (item.qty === 1) {
+            const sellBtn = document.createElement('button');
+            sellBtn.type = 'button';
+            sellBtn.className = 'storage-sell-btn';
+            sellBtn.textContent = `💰 Verkaufen (+${item.unitPrice} CHF)`;
+            sellBtn.addEventListener('click', () => sellStockItem(item.key, item.wood || 'fichte', Boolean(item.lacquered), 1));
+            actions.appendChild(sellBtn);
+          } else {
+            const sellOneBtn = document.createElement('button');
+            sellOneBtn.type = 'button';
+            sellOneBtn.className = 'storage-sell-btn storage-sell-one';
+            sellOneBtn.textContent = `💰 1× (+${item.unitPrice} CHF)`;
+            sellOneBtn.addEventListener('click', () => sellStockItem(item.key, item.wood || 'fichte', Boolean(item.lacquered), 1));
+            actions.appendChild(sellOneBtn);
+
+            const sellAllBtn = document.createElement('button');
+            sellAllBtn.type = 'button';
+            sellAllBtn.className = 'storage-sell-btn storage-sell-all';
+            sellAllBtn.textContent = `💰 Alle ${item.qty}× (+${item.allPrice} CHF)`;
+            sellAllBtn.addEventListener('click', () => sellStockItem(item.key, item.wood || 'fichte', Boolean(item.lacquered), 'all'));
+            actions.appendChild(sellAllBtn);
+          }
+          rightCol.appendChild(actions);
+        } else if (item.isSupply && item.isLow) {
+          const shopBtn = document.createElement('button');
+          shopBtn.type = 'button';
+          shopBtn.className = 'storage-shop-btn';
+          shopBtn.textContent = '🛒 Nachbestellen';
+          shopBtn.addEventListener('click', () => {
+            Sound.tap();
+            openNamedModal('shop', { scrollToId: 'shop-section-material' });
+          });
+          rightCol.appendChild(shopBtn);
+        }
+
+        list.appendChild(row);
       }
-      elModalBody.appendChild(specList);
-    } else {
-      const emptySpec = document.createElement('div');
-      emptySpec.className = 'bauplatz-notice';
-      emptySpec.innerHTML = '<span>🔴</span><span>Noch keine gravierten Produkte oder 3D-Druckwaren auf Lager.</span>';
-      elModalBody.appendChild(emptySpec);
+
+      section.appendChild(list);
+      elModalBody.appendChild(section);
     }
   }
 
-  // ------------------------------------------------------------------------
-  // 2c. BAUPLÄNE (ZEICHNUNGSBRETT / COMPUTER CAD)
-  // ------------------------------------------------------------------------
-  if (isDraftingUnlocked() || getTotalPlansCount() > 0 || state.level >= 2) {
-    const planHeader = document.createElement('div');
-    planHeader.className = 'shop-section-header';
-    planHeader.innerHTML = `
-      <h3 class="shop-section-title">Baupläne (Zeichnungsbrett / CAD)</h3>
-      <span class="wood-badge wood-badge-plan">📐 ${getTotalPlansCount()} Stück</span>
-    `;
-    elModalBody.appendChild(planHeader);
-
-    const planList = document.createElement('div');
-    planList.className = 'stock-sell-list';
-    for (const p of PLAN_TYPES) {
-      const q = getPlanCount(p.id);
-      const price = getDirectSalePrice(`plan_${p.id}`, 'plan', false);
-      const row = document.createElement('div');
-      row.className = `stock-sell-row ${q > 0 ? '' : 'empty-stock'}`;
-      row.innerHTML = `
-        <div class="stock-sell-main">
-          <span class="req-thumb-wrap">
-            <img src="assets/ware_plan.png" class="req-thumb" alt="${p.name}">
-            <i class="req-wood-dot wood-plan" aria-hidden="true"></i>
-          </span>
-          <div class="stock-sell-info">
-            <div class="stock-sell-title">
-              <strong>${q}× ${p.name}</strong>
-              ${state.workshopLevel < p.reqWorkshop ? `<span class="card-badge lock">ab Werkst. St.${p.reqWorkshop}</span>` : ''}
-            </div>
-            <div class="stock-sell-sub">${p.desc}</div>
-          </div>
-        </div>
-      `;
-      if (q > 0) {
-        const sellBtn = document.createElement('button');
-        sellBtn.type = 'button';
-        sellBtn.className = 'stock-sell-btn';
-        sellBtn.textContent = `💰 Verkaufen (+${price} CHF)`;
-        sellBtn.addEventListener('click', () => sellStockItem(`plan_${p.id}`, 'plan', false));
-        row.appendChild(sellBtn);
-      } else {
-        const zeroBadge = document.createElement('span');
-        zeroBadge.className = 'card-badge lock';
-        zeroBadge.textContent = '0 im Lager';
-        row.appendChild(zeroBadge);
-      }
-      planList.appendChild(row);
-    }
-    elModalBody.appendChild(planList);
-  }
-
-  // ------------------------------------------------------------------------
-  // 2d. KLEINMATERIAL & FILAMENT
-  // ------------------------------------------------------------------------
-  const supHeader = document.createElement('div');
-  supHeader.className = 'shop-section-header';
-  supHeader.innerHTML = `<h3 class="shop-section-title">Kleinmaterial &amp; Filament</h3>`;
-  elModalBody.appendChild(supHeader);
-
-  const supList = document.createElement('div');
-  supList.className = 'req-list';
-  for (const sId of SUPPLY_IDS) {
-    const s = SUPPLIES[sId];
-    if (s.forPrinter3d && !isPrinter3dUnlocked() && getSupplyCount(sId) === 0 && state.workshopLevel < 2) continue;
-    const cnt = getSupplyCount(sId);
-    const thresh = s.lowThreshold != null ? s.lowThreshold : SUPPLY_LOW_THRESHOLD;
-    const isLow = s.forPrinter3d ? (isPrinter3dUnlocked() && cnt < thresh) : (cnt < thresh);
-    const row = document.createElement('div');
-    row.className = `req-row ${isLow ? 'missing' : 'ok'}`;
-    row.innerHTML = `
-      <span class="req-item-wrap">
-        <img src="${ASSET_FILES[s.sprite]}" class="req-thumb" alt="${s.name}">
-        <span>${s.name}</span>
-      </span>
-      <span>${cnt} ${s.shortUnit}</span>
-    `;
-    supList.appendChild(row);
-  }
-  elModalBody.appendChild(supList);
-
-  // ------------------------------------------------------------------------
-  // 3. HOLZ, BRETTER & PLATTENMATERIAL (JEDE VORRÄTIGE WARE VERKAUFBAR)
-  // ------------------------------------------------------------------------
-  const rawHeader = document.createElement('div');
-  rawHeader.className = 'shop-section-header';
-  rawHeader.innerHTML = `<h3 class="shop-section-title">Holz, Bretter &amp; Plattenmaterial</h3>`;
-  elModalBody.appendChild(rawHeader);
-
-  const rawItems = [];
-  for (const key of ['planed', 'dried', 'rough', 'logs']) {
-    for (const wId of WOOD_IDS) {
-      const q = getItemCount(key, wId);
-      if (q > 0) {
-        rawItems.push({
-          key,
-          wood: wId,
-          qty: q,
-          title: formatWoodItemName(key, wId, false),
-          imgPath: getItemImagePath(key, wId)
-        });
-      }
-    }
-  }
-  for (const key of ['cncParts', 'panelCuts', 'panels']) {
-    const q = getItemCount(key);
-    if (q > 0) {
-      rawItems.push({
-        key,
-        wood: 'platte',
-        qty: q,
-        title: ITEM_LABELS[key] || key,
-        imgPath: getItemImagePath(key, 'platte')
-      });
-    }
-  }
-
-  if (rawItems.length > 0) {
-    const rawList = document.createElement('div');
-    rawList.className = 'stock-sell-list';
-    for (const item of rawItems) {
-      const price = getDirectSalePrice(item.key, item.wood, false);
-      const row = document.createElement('div');
-      row.className = 'stock-sell-row';
-      row.innerHTML = `
-        <div class="stock-sell-main">
-          <span class="req-thumb-wrap">
-            <img src="${item.imgPath}" class="req-thumb" alt="${item.title}">
-            <i class="req-wood-dot wood-${item.wood}" aria-hidden="true"></i>
-          </span>
-          <div class="stock-sell-info">
-            <div class="stock-sell-title"><strong>${item.qty}× ${item.title}</strong></div>
-            <div class="stock-sell-sub">${renderWoodBadgeHtml(item.wood)} · Direktverkauf (60 %)</div>
-          </div>
-        </div>
-      `;
-      const sellBtn = document.createElement('button');
-      sellBtn.type = 'button';
-      sellBtn.className = 'stock-sell-btn';
-      sellBtn.textContent = `💰 Verkaufen (+${price} CHF)`;
-      sellBtn.addEventListener('click', () => sellStockItem(item.key, item.wood, false));
-      row.appendChild(sellBtn);
-      rawList.appendChild(row);
-    }
-    elModalBody.appendChild(rawList);
-  } else {
-    const emptyRaw = document.createElement('div');
-    emptyRaw.className = 'bauplatz-notice';
-    emptyRaw.innerHTML = '<span>🪵</span><span>Aktuell keine Stämme, Bretter oder Platten im Lager.</span>';
-    elModalBody.appendChild(emptyRaw);
-  }
-
-  // Kompakte Übersicht aller Massivholzmöbel-Arten
-  const allFurnHeader = document.createElement('div');
-  allFurnHeader.className = 'shop-section-header';
-  allFurnHeader.innerHTML = `<h3 class="shop-section-title">Alle Möbel-Arten (Übersicht)</h3>`;
-  elModalBody.appendChild(allFurnHeader);
-
-  const list = document.createElement('div');
-  list.className = 'req-list';
-  for (const f of FURNITURE) {
-    const totalQty = getItemCount(f.id);
-    const hasLacq = getLacqueredFurnitureCount(f.id) > 0;
-    const unlockedWoods = WOOD_IDS.filter(wId => isWoodUnlocked(wId) || getItemCount(f.id, wId) > 0);
-    const dotsHtml = unlockedWoods.map(wId => {
-      const qUn = getUnlacqueredFurnitureCount(f.id, wId);
-      const qLa = getLacqueredFurnitureCount(f.id, wId);
-      const wInfo = WOOD_TYPES[wId];
-      let html = `<span class="wood-badge wood-badge-${wId}" style="opacity:${(qUn + qLa) > 0 ? 1 : 0.45}"><i class="wood-dot wood-${wId}"></i>${wInfo.shortName}: ${qUn + qLa}</span>`;
-      if (qLa > 0) {
-        html += `<span class="lacquer-badge" title="${qLa}× lackiert (+40 % CHF / +20 % XP)">✨ ${qLa}</span>`;
-      }
-      return html;
-    }).join('');
-
-    const row = document.createElement('div');
-    row.className = `req-row ${totalQty > 0 ? 'ok' : ''}`;
-    row.innerHTML = `
-      <span class="req-item-wrap">
-        <span class="req-thumb-wrap">
-          <img src="${ASSET_FILES[f.sprite]}" class="req-thumb ${hasLacq ? 'lacquer-shimmer' : ''}" alt="">
-        </span>
-        <span>${f.name} ${state.level < f.reqLevel ? '(ab Stufe ' + f.reqLevel + ')' : ''}</span>
-      </span>
-      <span class="wood-stock-sub">${dotsHtml}</span>
-    `;
-    list.appendChild(row);
-  }
-  elModalBody.appendChild(list);
-
+  // Schnelle Navigation am Ende der Lager-Seite
   const btnRow = document.createElement('div');
   btnRow.className = 'modal-btn-row';
+
+  const matBtn = document.createElement('button');
+  matBtn.type = 'button';
+  matBtn.className = 'modal-btn btn-blue';
+  matBtn.textContent = '🔩 Material-Shop';
+  matBtn.onclick = () => openNamedModal('shop', { scrollToId: 'shop-section-material' });
+  btnRow.appendChild(matBtn);
 
   if (isDraftingUnlocked()) {
     const draftBtn = document.createElement('button');
     draftBtn.type = 'button';
     draftBtn.className = 'modal-btn btn-blue';
-    draftBtn.textContent = '📐 Zum Zeichnungsbrett';
+    draftBtn.textContent = '📐 Zeichnungsbrett';
     draftBtn.onclick = () => openStationModal('drafting');
     btnRow.appendChild(draftBtn);
   }
@@ -10275,17 +10255,17 @@ function renderFurnitureStockModal() {
     const paintBtn = document.createElement('button');
     paintBtn.type = 'button';
     paintBtn.className = 'modal-btn btn-amber';
-    paintBtn.textContent = '✨ Zur Lackieranlage';
+    paintBtn.textContent = '✨ Lackieranlage';
     paintBtn.onclick = () => openStationModal('paintBooth');
     btnRow.appendChild(paintBtn);
   }
 
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'modal-btn btn-green';
-  btn.textContent = 'Zur Auftragstafel';
-  btn.onclick = () => openNamedModal('orders');
-  btnRow.appendChild(btn);
+  const ordersBtn = document.createElement('button');
+  ordersBtn.type = 'button';
+  ordersBtn.className = 'modal-btn btn-green';
+  ordersBtn.textContent = 'Zur Auftragstafel';
+  ordersBtn.onclick = () => openNamedModal('orders');
+  btnRow.appendChild(ordersBtn);
 
   elModalBody.appendChild(btnRow);
 }
@@ -10440,7 +10420,7 @@ function renderHelpModal() {
   steps.className = 'help-steps';
   steps.innerHTML = `
     <div class="help-step"><strong>1. Vorausplanen &amp; Lieferzeiten</strong>Stämme, Platten &amp; Material (Leim, Schrauben, Dübel, Filament) brauchen Lieferzeit («Unterwegs») – der Lastwagen fährt über die vordere Spur ans Holzlager.</div>
-    <div class="help-step"><strong>2. Massivholz, Pläne &amp; Direktverkauf</strong>Sägen → Trocknen → Hobeln → Möbel bauen. Grössere Möbel (Bank, Tisch, Schrank, Küche, Korpus) brauchen zuerst einen Bauplan vom Zeichnungsbrett / Computer (CAD)! Ware ohne Auftrag kannst du im Lager direkt für 60 % verkaufen.</div>
+    <div class="help-step"><strong>2. Massivholz, Pläne &amp; Lagerschrank</strong>Sägen → Trocknen → Hobeln → Möbel bauen. Grössere Möbel (Bank, Tisch, Schrank, Küche, Korpus) brauchen zuerst einen Bauplan vom Zeichnungsbrett / Computer (CAD)! Tippe auf den <strong>Lagerschrank</strong> in der Werkstatt, um alle Waren nach Kategorien anzusehen oder direkt für 60 % (einzeln oder alle) zu verkaufen.</div>
     <div class="help-step"><strong>3. Lasergravur, 3D-Drucker &amp; Auslieferung</strong>Ab Werkstatt-Stufe 2 gravierst du Schilder am Laser und druckst 3D-Teile aus Filament (beide arbeiten nach 3 s Start selbstständig!). Jungschreiner (⭐) &amp; Erfahrene (👑, ×0.75) liefern Aufträge aus – Lehrlinge (🎓) dürfen nicht liefern!</div>
     <div class="help-step"><strong>4. Team, Verschieben, Speichern &amp; Kamera</strong>Gib deinen Mitarbeitenden eigene Namen (im Shop per ✏️). Halte den Finger (oder die Maus) ca. 0,6 Sek. auf einer Maschine, um sie frei auf dem Werkstattboden zu verschieben – im «☰»-Menü kannst du alle Plätze wieder zurücksetzen. Mit 1 Finger verschieben, mit 2 Fingern zoomen!</div>
   `;
@@ -10818,6 +10798,8 @@ function enterGameSession() {
   appMode = 'playing';
   if (elMainMenu) elMainMenu.classList.add('hidden');
   if (elGameShell) elGameShell.classList.remove('in-menu');
+  // Migration v0.13: sicherstellen, dass der Lagerschrank frei steht, falls ältere Stände dort eine Maschine hatten
+  ensureStationClearOfOthers('storage');
   syncWorkersWithState();
   resizeCanvas();
   resetCameraView(false);
@@ -11303,9 +11285,6 @@ document.getElementById('btn-orders').addEventListener('click', () => {
 document.getElementById('btn-shop').addEventListener('click', () => {
   Sound.unlock(); Sound.tap(); openNamedModal('shop');
 });
-document.getElementById('btn-furniture-stock').addEventListener('click', () => {
-  Sound.unlock(); Sound.tap(); openNamedModal('furniture');
-});
 document.getElementById('btn-help').addEventListener('click', () => {
   Sound.unlock(); Sound.tap(); openNamedModal('help');
 });
@@ -11443,48 +11422,6 @@ if (elBtnTransitOutgoing) {
     Sound.unlock(); Sound.tap(); openNamedModal('orders');
   });
 }
-
-// Tipp auf Lager-Slots oben öffnet die passende Station oder den Material-Shop
-document.querySelectorAll('.inv-slot[data-item]').forEach(slot => {
-  const item = slot.dataset.item;
-  if (item === 'furniture') return;
-  slot.addEventListener('click', () => {
-    Sound.unlock();
-    Sound.tap();
-    if (SUPPLIES[item]) {
-      openNamedModal('shop', { scrollToId: 'shop-section-material' });
-      return;
-    }
-    if (item === 'cncParts') {
-      openStationModal('workbench', 'panels');
-      return;
-    }
-    if (item === 'plans') {
-      if (isDraftingUnlocked()) openStationModal('drafting');
-      else openNamedModal('furniture');
-      return;
-    }
-    if (item === 'engraved') {
-      if (isLaserUnlocked()) openStationModal('laser');
-      else openNamedModal('furniture');
-      return;
-    }
-    if (item === 'print3d') {
-      if (isPrinter3dUnlocked()) openStationModal('printer3d');
-      else openNamedModal('furniture');
-      return;
-    }
-    const map = {
-      logs: 'lumberyard',
-      rough: 'saw',
-      dried: 'drying',
-      planed: 'planer',
-      panels: 'panelYard',
-      panelCuts: 'panelSaw'
-    };
-    if (map[item]) openStationModal(map[item]);
-  });
-});
 
 // Tablet-Touch-Schutz für Modale: keine globalen preventDefault(), keine Canvas-Kollisionen,
 // und laufende Finger-Taps werden nicht durch Hintergrund-Re-Renders abgebrochen.
