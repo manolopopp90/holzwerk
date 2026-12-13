@@ -2540,13 +2540,14 @@ function getSpriteDrawSize(spriteKey) {
   const cfg = SPRITE_CONFIG[spriteKey] || { targetH: 120, anchorY: 0.84, shadowW: 100, shadowH: 34 };
   const iw = (img && img.naturalWidth) ? img.naturalWidth : 512;
   const ih = (img && img.naturalHeight) ? img.naturalHeight : 512;
-  const scale = cfg.targetH ? (cfg.targetH / ih) : (cfg.targetW / iw);
+  const shrink = /lieferwagen|lastwagen|truck|van|vehicle/i.test(spriteKey) ? 1 : 0.95; // Schreiner + Maschinen 5% kleiner
+  const scale = (cfg.targetH ? (cfg.targetH / ih) : (cfg.targetW / iw)) * shrink;
   return {
     w: iw * scale,
     h: ih * scale,
     anchorY: cfg.anchorY,
-    shadowW: cfg.shadowW,
-    shadowH: cfg.shadowH
+    shadowW: cfg.shadowW * shrink,
+    shadowH: cfg.shadowH * shrink
   };
 }
 
